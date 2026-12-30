@@ -102,11 +102,12 @@ function makeMinimalCorpus() {
   };
 }
 
-test("分页阅读器简化正文装饰仅在关闭弧线且页内命中高信息量复合对象时启用", () => {
+test("分页阅读器简化正文装饰仅在开启下划线开关、关闭弧线且页内命中高信息量复合对象时启用", () => {
   const corpus = makeMinimalCorpus();
-  assert.equal(hasPageSimplifiedDecorations(corpus, [0, 20], false), true);
-  assert.equal(hasPageSimplifiedDecorations(corpus, [0, 20], true), false);
-  assert.equal(hasPageSimplifiedDecorations(corpus, [17, 20], false), false);
+  assert.equal(hasPageSimplifiedDecorations(corpus, [0, 20], false, false), false);
+  assert.equal(hasPageSimplifiedDecorations(corpus, [0, 20], false, true), true);
+  assert.equal(hasPageSimplifiedDecorations(corpus, [0, 20], true, true), false);
+  assert.equal(hasPageSimplifiedDecorations(corpus, [17, 20], false, true), false);
 });
 
 test("分页阅读器关闭弧线时若页内存在简化装饰仍挂载叠加层 SVG", () => {

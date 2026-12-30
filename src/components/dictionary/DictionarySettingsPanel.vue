@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
 <template>
   <ReaderSurface :show="show" variant="modal" title="词典设置" @close="emit('close')">
       <div class="settings-content">
-        <p class="settings-intro">拖动词典调整优先级。第一个词典为默认词典，查词浮层仍可切换到其他命中项。</p>
+        <p class="settings-intro">拖动调整优先级，首项为默认词典。</p>
         <p v-if="!hasDictionaries" class="empty-state">尚未加载本地词典。</p>
         <ol v-else class="dictionary-list" aria-label="词典优先级">
           <li
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
           <div class="section-heading web-dict-header">
             <div>
               <h3 id="web-dict-heading">浏览器本地词典 (.kdict)</h3>
-              <p>个人词典保存在当前浏览器 OPFS，不上传服务器；未挂载时使用内置开源回退。</p>
+              <p>仅保存在当前浏览器，不上传服务器。未添加时使用内置词典。</p>
             </div>
             <input
               ref="webDictFileInput"
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="webDictError" class="web-dict-error">{{ webDictError }}</p>
           <div v-if="devDictCandidates.length" class="web-dev-dicts">
-            <span class="web-dev-label">本地词典挂载：</span>
+            <span class="web-dev-label">快速挂载：</span>
             <button
               v-for="item in devDictCandidates"
               :key="item.name"
@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
             <li v-for="dict in mountedWebDicts" :key="dict.bundle_id">
               <div class="web-dict-meta">
                 <strong>{{ dict.display_name }}</strong>
-                <span>{{ dict.canonical_count.toLocaleString() }} 词条{{ dict.isFallback ? " · 内置开源回退" : ` · ${dict.fileName}` }}</span>
+                <span>{{ dict.canonical_count.toLocaleString() }} 词条{{ dict.isFallback ? " · 内置" : ` · ${dict.fileName}` }}</span>
               </div>
               <button
                 v-if="!dict.isFallback"
@@ -289,7 +289,7 @@ onBeforeUnmount(() => {
         <section class="shortcut-settings" aria-labelledby="dictionary-shortcut-heading">
           <div class="section-heading">
             <h3 id="dictionary-shortcut-heading">悬浮快捷键</h3>
-            <p>保持鼠标位置不动时循环气泡选项；同时显示表记和读音时，表记使用 Shift 组合键。</p>
+            <p>悬停查词时循环切换选项；同时存在表记和读音时，按 Shift + 快捷键切换表记。</p>
           </div>
           <label>
             <span>切换词典</span>
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
             </span>
           </label>
           <label>
-            <span>切换表记／读音</span>
+            <span>切换表记 / 读音</span>
             <span class="shortcut-control">
               <kbd v-if="dictionaryShortcutSettings.choiceKey">{{ shortcutKeyLabel(dictionaryShortcutSettings.choiceKey) }}</kbd>
               <select :value="dictionaryShortcutSettings.choiceKey" @change="updateShortcut('choiceKey', $event)">

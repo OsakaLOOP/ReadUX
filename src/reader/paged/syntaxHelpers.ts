@@ -219,15 +219,16 @@ function rangesOverlap(a: CharRange, b: CharRange): boolean {
 }
 
 /**
- * 判定分页阅读器当前页是否包含可展示「无行距简化正文装饰」的高信息量复合语法对象：
- * 仅在句法弧线与托盘均关闭时生效，保持常规单格助词零干扰。
+ * 判定分页阅读器当前页是否包含可展示「无行距重点表达下划线」的高信息量复合语法对象：
+ * 仅在显式开启 `showGrammarHints` 且句法弧线与托盘均关闭时生效。
  */
 export function hasPageSimplifiedDecorations(
   corpus: L7CorpusIndex | null | undefined,
   pageRange: CharRange | null | undefined,
   syntaxEnabled: boolean,
+  showGrammarHints = false,
 ): boolean {
-  if (!corpus || !pageRange || syntaxEnabled) return false;
+  if (!corpus || !pageRange || syntaxEnabled || !showGrammarHints) return false;
   const [pStart, pEnd] = pageRange;
   if (pEnd <= pStart) return false;
   return Boolean(

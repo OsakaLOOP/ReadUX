@@ -61,6 +61,7 @@ import type { DocumentSession } from "../../reader/session";
 import {
   L7SessionIndex,
   hasActiveSyntaxDecoration,
+  hasAnySyntaxDisplayOption,
   resolveSentenceHoverPreviewRange,
   type CharRange,
   type L7CorpusIndex,
@@ -108,6 +109,7 @@ const {
   showSyntaxMenu,
   showDictionarySettings,
   einkMode,
+  effectiveFontFamily,
   toggleEinkMode,
 } = useReaderAppearance({
   appearance: computed(() => props.appearance),
@@ -1082,15 +1084,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="reader-view" :class="{ 'reader-view--docked': morphologyLayout.docked.value, 'reader-view--sheet': morphologyLayout.mode.value === 'sheet' }" @selectstart="preventCapsuleTextSelection">
+  <section
+    class="reader-view reader-theme-scope"
+    :data-theme="appearance.theme"
+    :class="{ 'reader-view--docked': morphologyLayout.docked.value, 'reader-view--sheet': morphologyLayout.mode.value === 'sheet' }"
+    @selectstart="preventCapsuleTextSelection"
+  >
     <Teleport to="#reader-header-actions">
       <div class="reader-view__actions">
         <button type="button" :title="currentChapter" aria-label="章节" @click="showNavigation = true">
           <ListTree :size="17" aria-hidden="true" /><span class="reader-view__chapter">{{ currentChapter }}</span>
         </button>
-        <button type="button" title="阅读排版" aria-label="阅读排版" @click="showAppearance = true"><Type :size="17" aria-hidden="true" /></button>
-        <button type="button" title="注音显示" aria-label="注音显示" :aria-pressed="appearance.rubyMode === 'all'" @click="showRubyMenu = true"><RubyWingIcon :size="17" aria-hidden="true" /></button>
-        <button type="button" title="语法显示" aria-label="语法显示" :aria-pressed="syntaxEnabled" @click="showSyntaxMenu = true"><GraphHubIcon :size="17" aria-hidden="true" /></button>
+        <button type="button" title="阅读排版" aria-label="阅读排版" :aria-expanded="showAppearance" @click="showAppearance = true"><Type :size="17" aria-hidden="true" /></button>
+        <button type="button" title="注音显示" aria-label="注音显示" :aria-pressed="appearance.rubyMode !== 'none'" :aria-expanded="showRubyMenu" @click="showRubyMenu = true"><RubyWingIcon :size="17" aria-hidden="true" /></button>
+        <button type="button" title="语法显示" aria-label="语法显示" :aria-pressed="hasAnySyntaxDisplayOption(syntaxOptions)" :aria-expanded="showSyntaxMenu" @click="showSyntaxMenu = true"><GraphHubIcon :size="17" aria-hidden="true" /></button>
         <button type="button" title="全文查找 (Ctrl+F)" aria-label="全文查找" @click="openFind"><Search :size="17" aria-hidden="true" /></button>
         <button type="button" title="词典设置" aria-label="词典设置" @click="showDictionarySettings = true"><Settings2 :size="17" aria-hidden="true" /></button>
         <button type="button" :title="`选择与导出（${selections.length}）`" aria-label="选择与导出" @click="showExport = true">
@@ -1125,8 +1132,10 @@ onBeforeUnmount(() => {
           class="reader-view__content"
           :style="{
             '--reader-text-width': `${appearance.contentWidth}px`,
+            fontFamily: effectiveFontFamily,
             fontSize: `${appearance.fontSize}px`,
             lineHeight: appearance.lineHeight,
+            letterSpacing: `${appearance.letterSpacing}em`,
             '--reader-paragraph-gap': `${appearance.paragraphGap}px`,
           }"
         >
@@ -1427,6 +1436,7 @@ onBeforeUnmount(() => {
   flex: 1;
   flex-direction: column;
   background: var(--bg-primary);
+  color: var(--text-primary);
 }
 .reader-view__workspace {
   display: grid;
@@ -1457,7 +1467,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   overscroll-behavior: contain;
   border-left: 1px solid var(--border-color);
-  background: #fff;
+  background: var(--bg-primary);
   scrollbar-width: thin;
 }
 .reader-view__layout-pane--sheet {
@@ -1498,7 +1508,7 @@ onBeforeUnmount(() => {
   place-items: center;
   padding: 0;
   border: 0;
-  background: #fff;
+  background: var(--bg-primary);
   touch-action: none;
   cursor: grab;
 }

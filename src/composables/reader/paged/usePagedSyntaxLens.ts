@@ -165,7 +165,12 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   });
 
   const pageSimplifiedDecorations = computed(() =>
-    hasPageSimplifiedDecorations(l7Corpus.value, currentPage.value.charRange, syntaxEnabled.value),
+    hasPageSimplifiedDecorations(
+      l7Corpus.value,
+      currentPage.value.charRange,
+      syntaxEnabled.value,
+      syntaxOptions.value.showGrammarHints,
+    ),
   );
 
   const overlayVisible = computed(() =>

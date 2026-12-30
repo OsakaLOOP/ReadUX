@@ -92,6 +92,52 @@
   }
 }
 
+/* 滚动与分页双端阅读器共享的五套阅读主题变量 */
+.reader-theme-scope[data-theme="paper"] {
+  --bg-primary: #fcfbfa;
+  --bg-secondary: #f3f1ec;
+  --text-primary: #1f2328;
+  --text-secondary: #57606a;
+  --text-muted: #7a828e;
+  --border-color: #e4e1da;
+}
+
+.reader-theme-scope[data-theme="sepia"] {
+  --bg-primary: #f6eedc;
+  --bg-secondary: #ece1c8;
+  --text-primary: #3b2f23;
+  --text-secondary: #685543;
+  --text-muted: #8a7763;
+  --border-color: #ddd0b4;
+}
+
+.reader-theme-scope[data-theme="dark"] {
+  --bg-primary: #181b22;
+  --bg-secondary: #222630;
+  --text-primary: #e4e8f0;
+  --text-secondary: #a8b0be;
+  --text-muted: #7d8696;
+  --border-color: #2f3542;
+}
+
+.reader-theme-scope[data-theme="oled"] {
+  --bg-primary: #000000;
+  --bg-secondary: #111317;
+  --text-primary: #e6e8ec;
+  --text-secondary: #9aa3b2;
+  --text-muted: #6e7787;
+  --border-color: #23262e;
+}
+
+.reader-theme-scope[data-theme="eink"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #ffffff;
+  --text-primary: #000000;
+  --text-secondary: #000000;
+  --text-muted: #222222;
+  --border-color: #000000;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

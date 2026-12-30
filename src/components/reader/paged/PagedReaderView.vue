@@ -47,6 +47,7 @@ import type { DocumentSession } from "../../../reader/session";
 import type { SavedSelection } from "../../../types/reader";
 import type { DictionarySettings } from "../../../types";
 import { isWebWasmMode } from "../../../services/runtime";
+import { hasAnySyntaxDisplayOption } from "../../../reader/syntax/options";
 import type { SelectionDraft } from "../ReaderHost.vue";
 import GraphHubIcon from "../../common/GraphHubIcon.vue";
 import RubyWingIcon from "../../common/RubyWingIcon.vue";
@@ -333,7 +334,6 @@ const {
   activeSyntaxSentence,
   activeSyntaxLineStruts,
   syntaxOptions,
-  syntaxEnabled,
   activeSyntaxRange,
   pinnedGrammarKey,
   hoveredSyntaxRanges,
@@ -602,7 +602,7 @@ watch(
 
 <template>
   <div
-    class="paged-reader"
+    class="paged-reader reader-theme-scope"
     :data-theme="appearance.theme"
     :class="{ 'is-immersive-hidden': chromeOverlayMode && !chromeVisible }"
   >
@@ -621,6 +621,7 @@ watch(
           type="button"
           title="阅读排版"
           aria-label="阅读排版"
+          :aria-expanded="appearanceOpen"
           @click="appearanceOpen = !appearanceOpen"
         >
           <Type :size="17" aria-hidden="true" />
@@ -629,7 +630,8 @@ watch(
           type="button"
           title="注音显示"
           aria-label="注音显示"
-          :aria-pressed="appearance.rubyMode === 'all'"
+          :aria-pressed="appearance.rubyMode !== 'none'"
+          :aria-expanded="showRubyMenu"
           @click="showRubyMenu = true"
         >
           <RubyWingIcon :size="17" aria-hidden="true" />
@@ -638,7 +640,8 @@ watch(
           type="button"
           title="语法显示"
           aria-label="语法显示"
-          :aria-pressed="syntaxEnabled"
+          :aria-pressed="hasAnySyntaxDisplayOption(syntaxOptions)"
+          :aria-expanded="showSyntaxMenu"
           @click="showSyntaxMenu = true"
         >
           <GraphHubIcon :size="17" aria-hidden="true" />
@@ -1279,52 +1282,6 @@ watch(
   color: var(--text-primary);
 }
 
-/* 五套阅读主题变量 */
-.paged-reader[data-theme="paper"] {
-  --bg-primary: #fcfbfa;
-  --bg-secondary: #f3f1ec;
-  --text-primary: #1f2328;
-  --text-secondary: #57606a;
-  --text-muted: #7a828e;
-  --border-color: #e4e1da;
-}
-
-.paged-reader[data-theme="sepia"] {
-  --bg-primary: #f6eedc;
-  --bg-secondary: #ece1c8;
-  --text-primary: #3b2f23;
-  --text-secondary: #685543;
-  --text-muted: #8a7763;
-  --border-color: #ddd0b4;
-}
-
-.paged-reader[data-theme="dark"] {
-  --bg-primary: #181b22;
-  --bg-secondary: #222630;
-  --text-primary: #e4e8f0;
-  --text-secondary: #a8b0be;
-  --text-muted: #7d8696;
-  --border-color: #2f3542;
-}
-
-.paged-reader[data-theme="oled"] {
-  --bg-primary: #000000;
-  --bg-secondary: #111317;
-  --text-primary: #e6e8ec;
-  --text-secondary: #9aa3b2;
-  --text-muted: #6e7787;
-  --border-color: #23262e;
-}
-
-.paged-reader[data-theme="eink"] {
-  --bg-primary: #ffffff;
-  --bg-secondary: #ffffff;
-  --text-primary: #000000;
-  --text-secondary: #000000;
-  --text-muted: #222222;
-  --border-color: #000000;
-}
-
 .reader-view__actions {
   display: flex;
   align-items: center;
@@ -1725,34 +1682,7 @@ watch(
   }
 }
 
-/* 选区操作条与高亮编辑浮窗 */
-.paged-selection-bar {
-  position: fixed;
-  bottom: 52px;
-  left: 50%;
-  z-index: 75;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-md);
-  font-size: 0.78rem;
-}
-
-.paged-selection-bar button {
-  padding: 3px 9px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 0.74rem;
-  cursor: pointer;
-}
-
+/* 高亮编辑浮窗 */
 .color-swatches {
   display: flex;
   align-items: center;
@@ -1773,8 +1703,7 @@ watch(
   outline-offset: 1px;
 }
 
-.paged-highlight-popover,
-.paged-footnote-popover {
+.paged-highlight-popover {
   position: fixed;
   z-index: 90;
   width: min(300px, 86vw);
@@ -1787,8 +1716,7 @@ watch(
   line-height: 1.5;
 }
 
-.paged-highlight-popover__head,
-.paged-footnote-popover__head {
+.paged-highlight-popover__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1827,62 +1755,5 @@ watch(
   color: var(--text-primary);
   font-size: 0.74rem;
   cursor: pointer;
-}
-
-.paged-footnote-popover p {
-  margin: 0;
-}
-
-.syntax-construction-links {
-  display: grid;
-  gap: 6px;
-}
-
-.syntax-construction-link {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  width: 100%;
-  min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--bg-subtle, #f7f9fc);
-  color: var(--text-primary);
-  font: 12.5px/1.45 var(--font-ui);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.syntax-construction-link:hover {
-  border-color: var(--accent-color);
-  background: color-mix(in srgb, var(--accent-color) 7%, #fff);
-}
-
-.syntax-construction-link__tag {
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.syntax-construction-link__form {
-  color: var(--accent-color);
-  font-family: var(--font-ja);
-  font-weight: 600;
-}
-
-.syntax-construction-link__sep {
-  color: var(--text-muted);
-}
-
-.syntax-construction-link__title {
-  color: var(--text-secondary);
-}
-
-.syntax-construction-link__arrow {
-  margin-left: auto;
-  color: var(--accent-color);
 }
 </style>

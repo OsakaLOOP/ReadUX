@@ -16,17 +16,17 @@ const RUBY_OPTIONS: Array<{ value: ReaderRubyMode; label: string; desc: string }
   {
     value: "author",
     label: "仅作者注音",
-    desc: "仅显示原书自带振り仮名，保持原有字距与行高节奏。",
+    desc: "仅显示原书自带注音。",
   },
   {
     value: "all",
     label: "自动 + 作者",
-    desc: "为未标注汉字补充假名读音，并自动去除词尾送假名重复部分。",
+    desc: "保留原书注音，并为其余汉字补充读音。",
   },
   {
     value: "none",
     label: "隐藏全部",
-    desc: "隐藏正文中的所有振り仮名，专注纯文本阅读。",
+    desc: "隐藏全部注音。",
   },
 ];
 

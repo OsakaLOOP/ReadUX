@@ -729,6 +729,7 @@ export function useScrollTargetSync(params: {
     }
     if (params.hoveredSyntaxRanges.value?.some((r) => r[0] < paraRange[1] && r[1] > paraRange[0])) return true;
     if (!hasActiveSyntaxDecoration(params.syntaxOptions.value)) {
+      if (!params.syntaxOptions.value.showGrammarHints) return false;
       const slice = visibleSyntaxSlices.value.get(row.key);
       if (!slice) return false;
       return Boolean(

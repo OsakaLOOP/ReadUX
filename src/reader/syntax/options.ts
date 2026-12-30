@@ -1,9 +1,11 @@
-/** 阅读器 L7 句法辅助显示选项（仅保留「语法高亮」与「结构显示」两项，废除全句/全段高亮）。 */
+/** 阅读器 L7 句法辅助显示选项。 */
 export type SyntaxHighlightMode = "off" | "focus";
 
 export interface SyntaxDisplayOptions {
   /** 语法高亮：无（off）或仅焦点（focus，包含主辞/附属成分着色、焦点弧线与范围高亮）。 */
   highlight: SyntaxHighlightMode;
+  /** 重点表达下划线：在不撑开行距的情况下显示构式、呼应框架、助词叠加栈与连续活用的细下划线。 */
+  showGrammarHints: boolean;
   /** 结构显示：是否展示正文下方的文节结构托盘。 */
   showBunsetsu: boolean;
   /** 结构显示：是否展示正文下方的从句/词组范围结构托盘。 */
@@ -35,12 +37,14 @@ export const SYNTAX_OPTIONS_STORAGE_KEY = "readux.reader.syntaxOptions";
 
 export const DEFAULT_READER_SYNTAX_OPTIONS: SyntaxDisplayOptions = {
   highlight: "off",
+  showGrammarHints: false,
   showBunsetsu: false,
   showClauses: false,
 };
 
 export const DEFAULT_INSPECTOR_SYNTAX_OPTIONS: SyntaxDisplayOptions = {
   highlight: "focus",
+  showGrammarHints: false,
   showBunsetsu: false,
   showClauses: false,
 };
@@ -51,6 +55,7 @@ export function normalizeSyntaxDisplayOptions(
 ): SyntaxDisplayOptions {
   return {
     highlight: input?.highlight === "focus" ? "focus" : input?.highlight === "off" ? "off" : fallback.highlight,
+    showGrammarHints: typeof input?.showGrammarHints === "boolean" ? input.showGrammarHints : fallback.showGrammarHints,
     showBunsetsu: typeof input?.showBunsetsu === "boolean" ? input.showBunsetsu : fallback.showBunsetsu,
     showClauses: typeof input?.showClauses === "boolean" ? input.showClauses : fallback.showClauses,
   };
@@ -78,6 +83,12 @@ export function saveSyntaxDisplayOptions(options: SyntaxDisplayOptions): void {
   }
 }
 
+/** 是否启用了需要句法聚焦与行距预留的叠加功能（不含无行距的重点表达下划线）。 */
 export function hasActiveSyntaxDecoration(options: SyntaxDisplayOptions): boolean {
   return options.highlight === "focus" || options.showBunsetsu || options.showClauses;
+}
+
+/** 是否启用了任一语法显示开关（用于顶栏「语法显示」按钮激活态指示）。 */
+export function hasAnySyntaxDisplayOption(options: SyntaxDisplayOptions): boolean {
+  return hasActiveSyntaxDecoration(options) || options.showGrammarHints;
 }

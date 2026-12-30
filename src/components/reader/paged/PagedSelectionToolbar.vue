@@ -53,7 +53,7 @@ const positionStyle = computed((): Record<string, string> => {
   const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
   const vh = typeof window !== "undefined" ? window.innerHeight : 768;
   if (!rect) {
-    return { bottom: "62px", left: "50%", transform: "translateX(-50%)" };
+    return { top: "auto", bottom: "62px", left: "50%", transform: "translateX(-50%)" };
   }
   const estWidth = Math.min(440, vw - 24);
   const centerX = (rect.left + rect.right) / 2;
@@ -66,6 +66,7 @@ const positionStyle = computed((): Record<string, string> => {
   return {
     left: `${Math.round(clampedLeft)}px`,
     top: `${Math.max(54, Math.round(top))}px`,
+    bottom: "auto",
     transform: "translateX(-50%)",
   };
 });

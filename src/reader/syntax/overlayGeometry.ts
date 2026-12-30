@@ -989,7 +989,7 @@ export interface SimplifiedDecorationSpec {
   dashed: boolean;
 }
 
-/** 筛选关闭弧线与托盘时的无行距简化正文装饰并统一视觉样式。 */
+/** 筛选显式开启「重点表达下划线」且未进入焦点/托盘模式时的无行距简化正文装饰。 */
 export function buildSimplifiedDecorationSpecs(params: {
   options: SyntaxDisplayOptions;
   visibleRange: CharRange;
@@ -998,7 +998,8 @@ export function buildSimplifiedDecorationSpecs(params: {
   morphologyGroups?: GlobalMorphologyGroup[];
 }): SimplifiedDecorationSpec[] {
   if (
-    params.options.highlight !== "off"
+    !params.options.showGrammarHints
+    || params.options.highlight !== "off"
     || params.options.showBunsetsu
     || params.options.showClauses
   ) {

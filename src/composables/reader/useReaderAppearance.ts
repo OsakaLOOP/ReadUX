@@ -1,5 +1,5 @@
-import { computed, ref, type Ref } from "vue";
-import type { ReaderAppearance } from "../../reader/reading";
+import { computed, ref, watch, type Ref } from "vue";
+import { normalizeAppearance, type ReaderAppearance, type ReaderTheme } from "../../reader/reading";
 
 /** 根据字体配置标识解析正文渲染使用的 CSS font-family 字符串。 */
 export function resolveReaderFontFamily(family: ReaderAppearance["fontFamily"] | undefined): string {
@@ -10,7 +10,8 @@ export function resolveReaderFontFamily(family: ReaderAppearance["fontFamily"] |
 }
 
 /**
- * 滚动端与分页端阅读器共享的外观面板状态、字族解析、ruby 注音切换与墨水屏模式控制。
+ * 滚动端与分页端阅读器共享的外观面板状态、字族解析、ruby 注音切换与墨水屏主题快捷控制。
+ * 墨水屏状态直接读写 `appearance.theme`，避免独立本地 ref 造成双轨状态不同步。
  */
 export function useReaderAppearance(params: {
   appearance: Ref<ReaderAppearance>;
@@ -20,14 +21,27 @@ export function useReaderAppearance(params: {
   const showRubyMenu = ref(false);
   const showSyntaxMenu = ref(false);
   const showDictionarySettings = ref(false);
-  const einkMode = ref(false);
+  let lastNonEinkTheme: ReaderTheme = params.appearance.value.theme === "eink"
+    ? "paper"
+    : params.appearance.value.theme;
+
+  watch(
+    () => params.appearance.value.theme,
+    (theme) => {
+      if (theme !== "eink") {
+        lastNonEinkTheme = theme;
+      }
+    },
+  );
+
+  const einkMode = computed(() => params.appearance.value.theme === "eink");
 
   const effectiveFontFamily = computed(() =>
     resolveReaderFontFamily(params.appearance.value.fontFamily),
   );
 
   function setRubyMode(rubyMode: ReaderAppearance["rubyMode"]) {
-    params.emitUpdateAppearance({ ...params.appearance.value, rubyMode });
+    params.emitUpdateAppearance(normalizeAppearance({ ...params.appearance.value, rubyMode }));
   }
 
   function toggleRubyAll() {
@@ -37,7 +51,8 @@ export function useReaderAppearance(params: {
   }
 
   function toggleEinkMode() {
-    einkMode.value = !einkMode.value;
+    const nextTheme: ReaderTheme = einkMode.value ? lastNonEinkTheme : "eink";
+    params.emitUpdateAppearance(normalizeAppearance({ ...params.appearance.value, theme: nextTheme }));
   }
 
   return {
