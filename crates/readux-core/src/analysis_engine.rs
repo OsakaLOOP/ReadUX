@@ -783,19 +783,15 @@ impl AnalysisEngine {
         let mut prepared_items = Vec::with_capacity(indices.len());
         let mut query_pairs = Vec::with_capacity(indices.len());
         for (pos, &index) in indices.iter().enumerate() {
-            let Some(unit) = plan.units.get(index) else {
+            let Some(_unit) = plan.units.get(index) else {
                 continue;
             };
-            let (prepared, routing) = plan.unit_input(index);
+            let (source_sha, text_sha, routing) = plan.unit_identity(index);
             let Ok(r_digest) = routing_digest(&routing) else {
                 continue;
             };
-            let range = [
-                unit.anchor.char_range[0] - unit.context_range[0],
-                unit.anchor.char_range[1] - unit.context_range[0],
-            ];
-            query_pairs.push((prepared.mapping.text_sha256.clone(), r_digest.clone()));
-            prepared_items.push((pos, prepared, routing, r_digest, range));
+            query_pairs.push((text_sha.clone(), r_digest.clone()));
+            prepared_items.push((pos, source_sha, text_sha, routing, r_digest));
         }
         let (ext_map, uni_map) = if policy != SourcePolicy::LiveOnly && !query_pairs.is_empty() {
             let refs: Vec<(&str, &str)> = query_pairs
@@ -811,9 +807,9 @@ impl AnalysisEngine {
 
         let mut prepared_digests: Vec<(usize, String)> =
             Vec::with_capacity(prepared_items.len());
-        for (pos, prepared, routing, r_digest, _range) in prepared_items {
+        for (pos, source_sha, text_sha, routing, r_digest) in prepared_items {
             let frozen_unidic = if policy != SourcePolicy::LiveOnly {
-                let hit = uni_map.get(&(prepared.mapping.text_sha256.clone(), r_digest));
+                let hit = uni_map.get(&(text_sha.clone(), r_digest));
                 if hit.is_none() && policy == SourcePolicy::FrozenOnly {
                     continue;
                 }
@@ -822,7 +818,7 @@ impl AnalysisEngine {
                 None
             };
             let frozen_ginza = if policy != SourcePolicy::LiveOnly {
-                let hit = ext_map.get(&prepared.mapping.text_sha256);
+                let hit = ext_map.get(&text_sha);
                 if hit.is_none() && policy == SourcePolicy::FrozenOnly {
                     continue;
                 }
@@ -831,8 +827,8 @@ impl AnalysisEngine {
                 None
             };
             let b_key = self.compute_layer_b_digest(
-                &prepared.mapping.source_sha256,
-                &prepared.mapping.text_sha256,
+                &source_sha,
+                &text_sha,
                 policy,
                 &routing,
                 frozen_unidic,

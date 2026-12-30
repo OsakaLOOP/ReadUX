@@ -222,11 +222,55 @@ impl DocumentPlan {
         }
     }
 
+    /// 仅计算单元缓存与身份所需的 `(source_sha256, text_sha256, routing)`，
+    /// 避免在全书缓存探测与 `open_plan` 中复制 `source_text`、`origins`、`removed` 与 `annotations`。
+    pub fn unit_identity(&self, index: usize) -> (String, String, RegisterRouting) {
+        let [start, end] = self.units[index].context_range;
+        let map = &self.prepared.mapping;
+        let max_source = self.source_offsets.len().saturating_sub(1);
+        let source_start = source_boundary_fast(map, start, max_source);
+        let source_end = source_boundary_fast(map, end, max_source);
+        let source_slice =
+            &map.source_text[self.source_offsets[source_start]..self.source_offsets[source_end]];
+        let text_slice = &self.prepared.text[self.text_offsets[start]..self.text_offsets[end]];
+        (
+            text_digest(source_slice),
+            text_digest(text_slice),
+            routing::slice(&self.routing, [start, end]),
+        )
+    }
+
+    /// 生成移除 `source_text`、`origins`、`removed` 与字节偏移表的瘦身副本（用于跨 Worker 传输）。
+    pub fn slim_clone(&self) -> Self {
+        Self {
+            schema: self.schema.clone(),
+            id: self.id.clone(),
+            text_version: self.text_version.clone(),
+            prepared: PreparedText {
+                text: self.prepared.text.clone(),
+                mapping: PreparationMap {
+                    schema: self.prepared.mapping.schema.clone(),
+                    source_sha256: self.prepared.mapping.source_sha256.clone(),
+                    text_sha256: self.prepared.mapping.text_sha256.clone(),
+                    source_text: String::new(),
+                    origins: Vec::new(),
+                    removed: Vec::new(),
+                },
+                annotations: self.prepared.annotations.clone(),
+            },
+            routing: self.routing.clone(),
+            units: self.units.clone(),
+            text_offsets: Vec::new(),
+            source_offsets: Vec::new(),
+        }
+    }
+
     pub fn unit_input(&self, index: usize) -> (PreparedText, RegisterRouting) {
         let [start, end] = self.units[index].context_range;
         let map = &self.prepared.mapping;
-        let source_start = source_boundary(map, start);
-        let source_end = source_boundary(map, end);
+        let max_source = self.source_offsets.len().saturating_sub(1);
+        let source_start = source_boundary_fast(map, start, max_source);
+        let source_end = source_boundary_fast(map, end, max_source);
         let source_text = map.source_text
             [self.source_offsets[source_start]..self.source_offsets[source_end]]
             .to_string();
@@ -282,6 +326,14 @@ impl DocumentPlan {
             },
             routing::slice(&self.routing, [start, end]),
         )
+    }
+}
+
+fn source_boundary_fast(map: &PreparationMap, offset: usize, max_source: usize) -> usize {
+    if offset == 0 {
+        0
+    } else {
+        map.origins.get(offset).copied().unwrap_or(max_source)
     }
 }
 
