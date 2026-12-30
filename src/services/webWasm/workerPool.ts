@@ -103,8 +103,43 @@ function ensureWorkersSpawned() {
   }
 }
 
-export async function ensureWasmReady() {
-  if (!webWasmRuntime.runtimeReadyPromise) {
+/** 仅初始化纯闭包 Analysis Worker 池，不等待 Dict Worker 或 OPFS 词典挂载。 */
+export async function ensureAnalysisReady() {
+  if (!webWasmRuntime.analysisReadyPromise) {
+    ensureWorkersSpawned();
+    webWasmRuntime.analysisReadyPromise = (async () => {
+      const analysisResults = await Promise.all(
+        webWasmRuntime.analysisSlots.map((slot) =>
+          callSlot<{
+            status: { unidic_cwj_loaded: boolean; unidic_csj_loaded: boolean };
+            cachedUnidic?: { cwj: boolean; csj: boolean };
+          }>(slot, "init", { detectUnidic: slot.index === 0 }).then((res) => {
+            slot.ready = true;
+            return res;
+          }),
+        ),
+      );
+      const primaryRes = analysisResults[0];
+      if (primaryRes) {
+        webWasmRuntime.runtimeStatusCache = primaryRes.status;
+        if (primaryRes.cachedUnidic) webWasmRuntime.cachedUnidicInOpfs = primaryRes.cachedUnidic;
+      }
+      notifyListeners();
+      return {
+        status: webWasmRuntime.runtimeStatusCache,
+        cachedUnidic: webWasmRuntime.cachedUnidicInOpfs,
+      };
+    })().catch((err) => {
+      webWasmRuntime.analysisReadyPromise = null;
+      throw err;
+    });
+  }
+  return webWasmRuntime.analysisReadyPromise;
+}
+
+/** 独立初始化 Dict Worker（OPFS `.kdict` 与 `.kmeta.bin`）；就绪后自动刷新活跃会话的 `lookup_revision`。 */
+export async function ensureDictReady() {
+  if (!webWasmRuntime.dictReadyPromise) {
     ensureWorkersSpawned();
     const baseUrl = import.meta.env.BASE_URL || "/";
     const fallbackDictUrl = new URL("dicts/fallback-starter.kdict", new URL(baseUrl, location.href)).href;
@@ -112,47 +147,41 @@ export async function ensureWasmReady() {
       ? new URL("api/dev-resources/dict/shogakukan.kdict", new URL(baseUrl, location.href)).href
       : undefined;
 
-    webWasmRuntime.runtimeReadyPromise = (async () => {
-      // 并行初始化 Dict Worker 与纯闭包 Analysis Worker 池，零跨 Worker 通道耦合
-      const dictInitPromise = callSlot<{ dicts: WebMountedDict[]; dictSignature: string }>(webWasmRuntime.dictSlot!, "init", {
-        fallbackDictUrl,
-        devDictUrl,
-      });
-
-      const analysisInitPromises = webWasmRuntime.analysisSlots.map((slot) =>
-        callSlot<{
-          status: { unidic_cwj_loaded: boolean; unidic_csj_loaded: boolean };
-          cachedUnidic?: { cwj: boolean; csj: boolean };
-        }>(slot, "init", { detectUnidic: slot.index === 0 }).then((res) => {
-          slot.ready = true;
-          return res;
-        }),
+    webWasmRuntime.dictReadyPromise = (async () => {
+      const dictRes = await callSlot<{ dicts: WebMountedDict[]; dictSignature: string }>(
+        webWasmRuntime.dictSlot!,
+        "init",
+        { fallbackDictUrl, devDictUrl },
       );
-
-      const [dictRes, analysisResults] = await Promise.all([
-        dictInitPromise,
-        Promise.all(analysisInitPromises),
-      ]);
       webWasmRuntime.dictSlot!.ready = true;
       webWasmRuntime.mountedDictsCache = dictRes.dicts;
       webWasmRuntime.currentDictSignatureStr = dictRes.dictSignature || currentDictSignature();
-
-      const primaryRes = analysisResults[0];
-      if (primaryRes) {
-        webWasmRuntime.runtimeStatusCache = primaryRes.status;
-        if (primaryRes.cachedUnidic) webWasmRuntime.cachedUnidicInOpfs = primaryRes.cachedUnidic;
-      }
-
       notifyListeners();
-      return {
-        status: webWasmRuntime.runtimeStatusCache,
-        dicts: webWasmRuntime.mountedDictsCache,
-        cachedUnidic: webWasmRuntime.cachedUnidicInOpfs,
-      };
+      void webWasmRuntime.refreshActiveSessionsLookupHook?.();
+      return { dicts: webWasmRuntime.mountedDictsCache };
     })().catch((err) => {
-      webWasmRuntime.runtimeReadyPromise = null;
+      webWasmRuntime.dictReadyPromise = null;
       throw err;
     });
+  }
+  return webWasmRuntime.dictReadyPromise;
+}
+
+export async function ensureWasmReady() {
+  if (!webWasmRuntime.runtimeReadyPromise) {
+    webWasmRuntime.runtimeReadyPromise = Promise.all([
+      ensureAnalysisReady(),
+      ensureDictReady(),
+    ])
+      .then(([analysisRes, dictRes]) => ({
+        status: analysisRes.status,
+        dicts: dictRes.dicts,
+        cachedUnidic: analysisRes.cachedUnidic,
+      }))
+      .catch((err) => {
+        webWasmRuntime.runtimeReadyPromise = null;
+        throw err;
+      });
   }
   return webWasmRuntime.runtimeReadyPromise;
 }

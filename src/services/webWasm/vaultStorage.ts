@@ -46,8 +46,6 @@ async function gzipDecodeJson<T>(buffer: ArrayBuffer): Promise<T | null> {
 }
 
 let idbPromise: Promise<IDBDatabase> | null = null;
-let knownUnitCacheKeys: Set<string> | null = null;
-let knownUnitCacheKeysPromise: Promise<Set<string>> | null = null;
 let unitCacheWritesSincePrune = 0;
 
 interface PendingUnitWrite {
@@ -93,34 +91,6 @@ function openIdb(): Promise<IDBDatabase> {
     };
   });
   return idbPromise;
-}
-
-async function ensureKnownUnitCacheKeys(): Promise<Set<string>> {
-  if (knownUnitCacheKeys) return knownUnitCacheKeys;
-  if (knownUnitCacheKeysPromise) return knownUnitCacheKeysPromise;
-  knownUnitCacheKeysPromise = (async () => {
-    try {
-      const db = await openIdb();
-      const keys = await new Promise<IDBValidKey[]>((resolve) => {
-        const tx = db.transaction(UNIT_CACHE_STORE, "readonly");
-        const req = tx.objectStore(UNIT_CACHE_STORE).getAllKeys();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => resolve([]);
-      });
-      const set = new Set<string>();
-      for (const k of keys) {
-        if (typeof k === "string") set.add(k);
-      }
-      knownUnitCacheKeys = set;
-      return set;
-    } catch {
-      knownUnitCacheKeys = new Set();
-      return knownUnitCacheKeys;
-    } finally {
-      knownUnitCacheKeysPromise = null;
-    }
-  })();
-  return knownUnitCacheKeysPromise;
 }
 
 export function currentDictSignature(): string {
@@ -180,8 +150,6 @@ export async function idbGetUnitCache(
     };
   }
   try {
-    const keys = await ensureKnownUnitCacheKeys();
-    if (!keys.has(cacheKey)) return undefined;
     const db = await openIdb();
     const record = await new Promise<CachedUnitRecord | undefined>((resolve) => {
       const tx = db.transaction(UNIT_CACHE_STORE, "readonly");
@@ -223,15 +191,12 @@ export async function idbGetUnitCacheBatch(
   }
   if (needDb.length === 0) return out;
   try {
-    const known = await ensureKnownUnitCacheKeys();
-    const hits = needDb.filter((k) => known.has(k));
-    if (hits.length === 0) return out;
     const db = await openIdb();
     const rawRecords: Array<[string, CachedUnitRecord]> = [];
     await new Promise<void>((resolve) => {
       const tx = db.transaction(UNIT_CACHE_STORE, "readonly");
       const store = tx.objectStore(UNIT_CACHE_STORE);
-      for (const k of hits) {
+      for (const k of needDb) {
         const req = store.get(k);
         req.onsuccess = () => {
           const val = req.result as CachedUnitRecord | undefined;
@@ -273,9 +238,6 @@ async function idbPruneUnitCacheIfNeeded(db: IDBDatabase): Promise<void> {
       cursorReq.onsuccess = () => {
         const cursor = cursorReq.result;
         if (!cursor || toDelete <= 0) return;
-        if (typeof cursor.primaryKey === "string") {
-          knownUnitCacheKeys?.delete(cursor.primaryKey);
-        }
         cursor.delete();
         toDelete--;
         cursor.continue();
@@ -289,7 +251,6 @@ async function idbPruneUnitCacheIfNeeded(db: IDBDatabase): Promise<void> {
 }
 
 export function enqueueIdbUnitWrite(item: PendingUnitWrite) {
-  knownUnitCacheKeys?.add(item.cacheKey);
   pendingIdbWrites.set(item.cacheKey, item);
   if (pendingIdbWrites.size >= IDB_WRITE_BATCH_SIZE) {
     if (idbFlushTimer !== null) {

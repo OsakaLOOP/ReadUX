@@ -14,6 +14,13 @@ import {
 export const webWasmRuntime = {
   dictSlot: null as WorkerRpcSlot | null,
   analysisSlots: [] as WorkerRpcSlot[],
+  analysisReadyPromise: null as Promise<{
+    status: { unidic_cwj_loaded: boolean; unidic_csj_loaded: boolean };
+    cachedUnidic?: { cwj: boolean; csj: boolean };
+  }> | null,
+  dictReadyPromise: null as Promise<{
+    dicts: WebMountedDict[];
+  }> | null,
   runtimeReadyPromise: null as Promise<{
     status: { unidic_cwj_loaded: boolean; unidic_csj_loaded: boolean };
     dicts: WebMountedDict[];

@@ -36,6 +36,8 @@ import {
 } from "./vaultStorage";
 import {
   callSlot,
+  ensureAnalysisReady,
+  ensureDictReady,
   ensureWasmReady,
   pickAnalysisSlot,
   triggerBackgroundOpfsUnidicLoad,
@@ -428,7 +430,22 @@ function findTargetInUnitLookup(
 
 export async function webNlpRequest(request: Record<string, unknown>): Promise<unknown> {
   const command = String(request.command);
-  await ensureWasmReady();
+  const needsDictNow =
+    command === "search" ||
+    command === "query_entry" ||
+    command === "query_target_spec" ||
+    command === "query_lookup_document";
+
+  if (needsDictNow) {
+    await ensureDictReady();
+    if (command === "query_lookup_document") {
+      await ensureAnalysisReady();
+    }
+  } else {
+    // 会话打开与正文分析不等待 Dict Worker 挂载大词典，同时在后台提前预热词典。
+    await ensureAnalysisReady();
+    void ensureDictReady().catch(() => undefined);
+  }
 
   // 1. 纯词典/交互请求：直连专用 Dict Worker，绝不被后台整书分析阻塞
   if (command === "search") {
@@ -589,6 +606,33 @@ export async function webNlpRequest(request: Record<string, unknown>): Promise<u
         if (unit) return loadSessionRange(session, unit.anchor.char_range);
       }
       return loadSessionRange(session, session.range);
+    }
+    case "lookup_document": {
+      const uid = String(request.unit_id || "");
+      const existing = session.units.get(uid);
+      if (existing?.lookup) return existing.lookup;
+      if (webWasmRuntime.dictSlot?.ready && session.skeletons.has(uid)) {
+        const resolved = await resolveLookupsForUnits(session, [uid]);
+        const lookup = resolved.get(uid);
+        if (lookup && existing) {
+          session.units.set(uid, {
+            ...existing,
+            lookup,
+            lookup_revision: (existing.lookup_revision ?? 0) + 1,
+          });
+          return lookup;
+        }
+      }
+      // Dict Worker 仍在冷启时返回空同构结构，就绪后由 refreshActiveSessionsLookup 推送更新。
+      return {
+        schema: "readux.lookup-targets.v1",
+        source_revision: "",
+        anchor_range: Array.isArray(request.range) ? request.range : [0, 0],
+        outer_targets: [],
+        inner_targets: [],
+        grammar_targets: [],
+        excluded_ranges: [],
+      };
     }
     case "query_lookup_document": {
       const uid = String(request.unit_id);

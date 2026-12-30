@@ -120,31 +120,6 @@ function scheduleIdleTrim() {
   }, IDLE_TRIM_DELAY_MS);
 }
 
-async function ensureSingleDictMetaLoaded(
-  dictsDir: FileSystemDirectoryHandle,
-  meta: MountedDictMeta,
-): Promise<void> {
-  if (!wasm) return;
-  const sidecarName = kmetaFileName(meta.fileName);
-  const existing = await readOpfsFileBytes(dictsDir, sidecarName);
-  if (existing && existing.byteLength > 28) {
-    try {
-      wasm.mount_kdict_meta(meta.bundle_id, existing);
-      return;
-    } catch {
-      /* 侧车损坏或版本失配，走重建 */
-    }
-  }
-  try {
-    const built = wasm.extract_or_build_kdict_meta(meta.bundle_id);
-    if (built && built.byteLength > 28 && meta.fileSize >= 64 * 1024) {
-      await writeOpfsFile(dictsDir, sidecarName, built);
-    }
-  } catch {
-    /* 兜底失败不阻塞阅读与点词 */
-  }
-}
-
 async function mountKdictBytesInMemory(
   fileName: string,
   bytes: Uint8Array,
@@ -255,8 +230,31 @@ async function mountOpfsDictHandle(
 async function finalizeMountsAndLoadMetas(dictsDir: FileSystemDirectoryHandle) {
   if (!wasm) return;
   wasm.finalize_dict_mounts();
-  for (const meta of opfsDictByBundleId.values()) {
-    await ensureSingleDictMetaLoaded(dictsDir, meta);
+  const metas = [...opfsDictByBundleId.values()];
+  // 并发读取所有单本 `.kmeta.bin` 侧车文件，再按序挂载至 WASM。
+  const sidecars = await Promise.all(
+    metas.map(async (meta) => ({
+      meta,
+      existing: await readOpfsFileBytes(dictsDir, kmetaFileName(meta.fileName)),
+    })),
+  );
+  for (const { meta, existing } of sidecars) {
+    if (existing && existing.byteLength > 28) {
+      try {
+        wasm.mount_kdict_meta(meta.bundle_id, existing);
+        continue;
+      } catch {
+        /* 侧车损坏或版本失配，走重建 */
+      }
+    }
+    try {
+      const built = wasm.extract_or_build_kdict_meta(meta.bundle_id);
+      if (built && built.byteLength > 28 && meta.fileSize >= 64 * 1024) {
+        await writeOpfsFile(dictsDir, kmetaFileName(meta.fileName), built);
+      }
+    } catch {
+      /* 兜底失败不阻塞阅读与点词 */
+    }
   }
 }
 

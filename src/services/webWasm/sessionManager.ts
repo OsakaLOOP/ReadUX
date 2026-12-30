@@ -158,22 +158,6 @@ export async function refreshActiveSessionsLookup(): Promise<void> {
   }
 }
 
-async function tryHydrateUnitFromIdb(session: WebSession, unitId: string): Promise<UnitUpdate | null> {
-  const existing = session.units.get(unitId);
-  if (existing && existing.stage === "complete") return existing;
-  const identity = session.unitIdentities.get(unitId);
-  if (!identity) return null;
-  const cached = await idbGetUnitCache(buildUnitCacheKey(identity));
-  if (!cached) return null;
-  if (cached.skeleton) {
-    session.skeletons.set(unitId, cached.skeleton);
-  }
-  const hydrated: UnitUpdate = { ...cached.unit, unit_id: unitId };
-  session.units.set(unitId, hydrated);
-  session.unitTiers.set(unitId, cached.record.unidicTier);
-  return hydrated;
-}
-
 export async function analyzeUnitForSession(
   session: WebSession,
   unitId: string,
@@ -550,9 +534,27 @@ export async function loadSessionRange(
     return asSnapshot ? buildSessionSnapshot(session) : buildSessionDelta(session, session.revision, []);
   }
 
-  // 1. 优先批量水合 IndexedDB 缓存
-  const hydrated = await Promise.all(toAnalyze.map((u) => tryHydrateUnitFromIdb(session, u.id)));
-  const misses = toAnalyze.filter((_, idx) => hydrated[idx] === null);
+  // 1. 单事务批量水合 IndexedDB 缓存（避免逐单元独立开启事务）
+  const keyByUnitId = new Map<string, string>();
+  for (const u of toAnalyze) {
+    const ident = session.unitIdentities.get(u.id);
+    if (ident) keyByUnitId.set(u.id, buildUnitCacheKey(ident));
+  }
+  const batchHits = keyByUnitId.size > 0
+    ? await idbGetUnitCacheBatch([...keyByUnitId.values()])
+    : new Map();
+  const misses = toAnalyze.filter((u) => {
+    const key = keyByUnitId.get(u.id);
+    const hit = key ? batchHits.get(key) : undefined;
+    if (!hit) return true;
+    if (hit.skeleton) {
+      session.skeletons.set(u.id, hit.skeleton);
+    }
+    const hydrated: UnitUpdate = { ...hit.unit, unit_id: u.id };
+    session.units.set(u.id, hydrated);
+    session.unitTiers.set(u.id, hit.record.unidicTier);
+    return false;
+  });
 
   if (misses.length > 0 && myEpoch === session.rangeEpoch) {
     // 按距离目标范围中心的远近排序，优先等待核心可视单元，其余预取单元异步微批推流
