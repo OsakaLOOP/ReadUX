@@ -437,6 +437,48 @@ impl CacheV2Store {
         Some(record)
     }
 
+    /// 单连接单查询批量读取 Layer B 语言产物与闭包骨架；连接归还后再执行 Zstd 解压与反序列化。
+    pub fn get_layer_b_batch(
+        &self,
+        keys: &[String],
+    ) -> Vec<Option<(UnifiedDocument, UnitLookupSkeleton)>> {
+        if keys.is_empty() {
+            return Vec::new();
+        }
+        let Some(pool) = &self.read_pool else {
+            return vec![None; keys.len()];
+        };
+        let mut raw_map: std::collections::HashMap<String, Vec<u8>> =
+            std::collections::HashMap::with_capacity(keys.len());
+        if let (Ok(conn), Ok(payload)) = (pool.checkout(), serde_json::to_string(keys)) {
+            if let Ok(mut stmt) = conn.prepare_cached(
+                "SELECT l.key, l.payload FROM linguistic_units l JOIN json_each(?1) j ON l.key = j.value",
+            ) {
+                if let Ok(rows) =
+                    stmt.query_map([&payload], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)))
+                {
+                    for row in rows.flatten() {
+                        raw_map.insert(row.0, row.1);
+                    }
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(keys.len());
+        for key in keys {
+            let decoded = raw_map.remove(key).and_then(|bytes| decode_layer_b(&bytes));
+            if decoded.is_some() {
+                if let Some(tx) = &self.writer_tx {
+                    let _ = tx.try_send(WriteOp::Touch {
+                        b1_key: None,
+                        b_key: Some(key.clone()),
+                    });
+                }
+            }
+            out.push(decoded);
+        }
+        out
+    }
+
     /// 批量探测哪些 `b_key` 已存在（脱离词典，换词典 100% 命中）。
     pub fn contains_layer_b_keys(&self, keys: &[String]) -> Vec<bool> {
         if keys.is_empty() {

@@ -849,7 +849,26 @@ impl DocumentSessions {
         if plan.units.is_empty() {
             return Err("输入内容没有可分析的正文".into());
         }
-        // 在获取会话全局锁前完成缓存状态探测，避免在持锁期间阻塞并发轮询和查词。
+        // 锁外预先计算首屏优先级与缓存探测，并同步水合视口内已命中缓存的单元，避免首屏先返回空骨架再二次推送。
+        let start = initial_offset.min(plan.prepared.mapping.origins.len().saturating_sub(1));
+        let target_range = [
+            start,
+            (start + crate::document_plan::UNIT_CHARACTERS)
+                .min(plan.prepared.mapping.origins.len()),
+        ];
+        let first_unit = plan
+            .units
+            .partition_point(|unit| unit.anchor.char_range[1] <= target_range[0])
+            .min(plan.units.len().saturating_sub(1));
+        let last_unit = plan
+            .units
+            .partition_point(|unit| unit.anchor.char_range[0] < target_range[1])
+            .max(first_unit + 1)
+            .min(plan.units.len());
+        let core_indices: Vec<usize> = (first_unit..last_unit).collect();
+        let (core_hydrated, used_empty_meta_fallback) = self
+            .engine
+            .load_cached_complete_units_batch(&plan, &core_indices, true);
         let cached = self.engine.cached_units(&plan);
         let mut state = self.state.lock().unwrap();
         if state.active_workers > 0 {
@@ -901,14 +920,27 @@ impl DocumentSessions {
             pending_remote_since: None,
             pending_remote_count: 0,
         };
-        let start = initial_offset.min(plan.prepared.mapping.origins.len().saturating_sub(1));
-        session.request_range([
-            start,
-            (start + crate::document_plan::UNIT_CHARACTERS)
-                .min(plan.prepared.mapping.origins.len()),
-        ])?;
+        session.request_range(target_range)?;
+        // 先按全量缓存探测建立分类，再将同步直出的首屏缓存单元标记为 Complete（计入 cache.complete）。
         session.start_load(&cached);
+        for (&idx, item) in core_indices.iter().zip(core_hydrated) {
+            if let Some((doc, lookup)) = item {
+                let unit = &mut session.units[idx];
+                unit.stage = UnitStage::Complete;
+                unit.analysis_complete = true;
+                unit.cache_reads = 1;
+                unit.cache_hit = true;
+                unit.artifact_revision = 1;
+                unit.lookup_revision = 0;
+                unit.document = Some(doc);
+                unit.lookup = Some(lookup);
+                session.retained.retain(|&i| i != idx);
+                session.retained.push_back(idx);
+            }
+        }
         let result = json!({"plan": plan.as_ref(), "update": session.update(None)});
+        let session_id_for_overlay = id.clone();
+        let session_gen_for_overlay = session.generation;
         state.sessions.insert(id.clone(), session);
         state.recent.push_back(id);
         while state.recent.len() > 3 {
@@ -916,6 +948,62 @@ impl DocumentSessions {
             state.sessions.remove(&old);
         }
         drop(state);
+        if used_empty_meta_fallback {
+            let engine = self.engine.clone();
+            let state_arc = self.state.clone();
+            let push_wake = self.push_wake.clone();
+            let _ = std::thread::Builder::new()
+                .name("readux-overlay-refresh".into())
+                .spawn(move || {
+                    let _ = engine.dict_meta_snapshot();
+                    let to_refresh: Vec<(usize, Arc<DocumentPlan>)> = {
+                        let state = state_arc.lock().unwrap();
+                        let Some(session) = state.sessions.get(&session_id_for_overlay) else {
+                            return;
+                        };
+                        if session.generation != session_gen_for_overlay {
+                            return;
+                        }
+                        core_indices
+                            .iter()
+                            .copied()
+                            .filter(|&i| session.units[i].stage == UnitStage::Complete)
+                            .map(|i| (i, session.plan.clone()))
+                            .collect()
+                    };
+                    if to_refresh.is_empty() {
+                        return;
+                    }
+                    let plan_ref = to_refresh[0].1.clone();
+                    let idxs: Vec<usize> = to_refresh.iter().map(|(i, _)| *i).collect();
+                    let (refreshed, _) =
+                        engine.load_cached_complete_units_batch(&plan_ref, &idxs, false);
+                    let mut state = state_arc.lock().unwrap();
+                    let Some(session) = state.sessions.get_mut(&session_id_for_overlay) else {
+                        return;
+                    };
+                    if session.generation != session_gen_for_overlay {
+                        return;
+                    }
+                    let mut changed = Vec::new();
+                    for (idx, item) in idxs.into_iter().zip(refreshed) {
+                        if let Some((_doc, lookup)) = item {
+                            let unit = &mut session.units[idx];
+                            if unit.stage == UnitStage::Complete && unit.document.is_some() {
+                                unit.lookup = Some(lookup);
+                                unit.lookup_revision = unit.lookup_revision.saturating_add(1);
+                                changed.push(idx);
+                            }
+                        }
+                    }
+                    if !changed.is_empty() {
+                        session.publish(&changed);
+                        session.mark_push_activity(&changed, true);
+                        drop(state);
+                        push_wake.notify_one();
+                    }
+                });
+        }
         self.wake_push();
         self.wake();
         Ok(result)
@@ -1062,20 +1150,14 @@ impl DocumentSessions {
                 (current.plan.clone(), current.generation, missing)
             };
 
-            // 锁外从内存/磁盘缓存回填已释放单元，命中则直接回填且不改回 Pending。
+            // 锁外单查询批量回填已释放单元（命中则直接回填且不改回 Pending）。
             let mut hydrated = Vec::new();
             let mut misses = Vec::new();
-            for idx in missing {
-                let (prepared, routing) = plan.unit_input(idx);
-                let u = &plan.units[idx];
-                let unit_range = [
-                    u.anchor.char_range[0] - u.context_range[0],
-                    u.anchor.char_range[1] - u.context_range[0],
-                ];
-                if let Ok(Some((doc, lookup))) =
-                    self.engine
-                        .load_cached_complete_unit(&prepared, &routing, unit_range)
-                {
+            let (batch, _) = self
+                .engine
+                .load_cached_complete_units_batch(&plan, &missing, false);
+            for (idx, item) in missing.into_iter().zip(batch) {
+                if let Some((doc, lookup)) = item {
                     hydrated.push((idx, doc, lookup));
                 } else {
                     misses.push(idx);

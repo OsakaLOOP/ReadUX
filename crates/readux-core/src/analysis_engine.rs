@@ -244,6 +244,12 @@ impl AnalysisEngine {
         }
     }
 
+    /// 无阻塞获取当前已就绪的词典元数据快照；尚未初始化时返回 `None`，绝不触发同步加载词典池。
+    pub fn dict_meta_snapshot_if_ready(&self) -> Option<(Vec<Arc<DictMetaIndex>>, u64)> {
+        let guard = self.dict_meta.read().unwrap();
+        (guard.overlay_epoch > 0).then(|| (guard.metas.clone(), guard.overlay_epoch))
+    }
+
     /// 无锁获取当前只读词典元数据快照 `(metas, overlay_epoch)`；首次若尚未加载则按需初始化词典池。
     pub fn dict_meta_snapshot(&self) -> (Vec<Arc<DictMetaIndex>>, u64) {
         {
@@ -861,6 +867,154 @@ impl AnalysisEngine {
             }
         }
         result
+    }
+
+    /// 批量无推理回读缓存单元（单次冻结库探测 + 单条 `json_each` 取 BLOB + 并行/归还连接后解压）。
+    /// 当 `allow_empty_meta_fallback` 为 `true` 且词典尚未就绪时，使用空 `metas` 同构输出闭包视图，
+    /// 避免首屏打开被词典冷加载阻塞。返回 `(results, used_empty_meta_fallback)`。
+    pub(crate) fn load_cached_complete_units_batch(
+        &self,
+        plan: &DocumentPlan,
+        indices: &[usize],
+        allow_empty_meta_fallback: bool,
+    ) -> (
+        Vec<Option<(Arc<UnifiedDocument>, Arc<IndexedLookupTargetGroup>)>>,
+        bool,
+    ) {
+        if indices.is_empty() {
+            return (Vec::new(), false);
+        }
+        let Ok(settings) = self.settings_snapshot() else {
+            return (vec![None; indices.len()], false);
+        };
+        let policy = settings.source_policy;
+        let timing_enabled = settings.analysis_timing_enabled;
+        let Ok(live_ginza) = self.live_ginza_digest(&settings) else {
+            return (vec![None; indices.len()], false);
+        };
+
+        let mut prepared_items = Vec::with_capacity(indices.len());
+        let mut query_pairs = Vec::with_capacity(indices.len());
+        for (pos, &index) in indices.iter().enumerate() {
+            let Some(unit) = plan.units.get(index) else {
+                continue;
+            };
+            let (prepared, routing) = plan.unit_input(index);
+            let Ok(r_digest) = routing_digest(&routing) else {
+                continue;
+            };
+            let range = [
+                unit.anchor.char_range[0] - unit.context_range[0],
+                unit.anchor.char_range[1] - unit.context_range[0],
+            ];
+            query_pairs.push((prepared.mapping.text_sha256.clone(), r_digest.clone()));
+            prepared_items.push((pos, prepared, routing, r_digest, range));
+        }
+        let (ext_map, uni_map) = if policy != SourcePolicy::LiveOnly && !query_pairs.is_empty() {
+            let refs: Vec<(&str, &str)> = query_pairs
+                .iter()
+                .map(|(sha, rd)| (sha.as_str(), rd.as_str()))
+                .collect();
+            self.frozen
+                .batch_identities(&refs, "ginza", &settings.preferred_models)
+                .unwrap_or_default()
+        } else {
+            Default::default()
+        };
+
+        let mut mem_hits: Vec<(usize, [usize; 2], Arc<UnifiedDocument>, Arc<UnitLookupSkeleton>)> =
+            Vec::new();
+        let mut disk_items: Vec<(usize, String, PreparedText, [usize; 2])> = Vec::new();
+        {
+            let mut mem_guard = self.linguistic_units_mem.lock().unwrap();
+            for (pos, prepared, routing, r_digest, range) in prepared_items {
+                let frozen_unidic = if policy != SourcePolicy::LiveOnly {
+                    let hit = uni_map.get(&(prepared.mapping.text_sha256.clone(), r_digest));
+                    if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                        continue;
+                    }
+                    hit
+                } else {
+                    None
+                };
+                let frozen_ginza = if policy != SourcePolicy::LiveOnly {
+                    let hit = ext_map.get(&prepared.mapping.text_sha256);
+                    if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                        continue;
+                    }
+                    hit
+                } else {
+                    None
+                };
+                let b_key = self.compute_layer_b_digest(
+                    &prepared.mapping.source_sha256,
+                    &prepared.mapping.text_sha256,
+                    policy,
+                    &routing,
+                    frozen_unidic,
+                    frozen_ginza,
+                    &live_ginza,
+                );
+                if let Some(unit) = mem_guard.get(&b_key) {
+                    mem_hits.push((pos, range, unit.document.clone(), unit.skeleton.clone()));
+                } else {
+                    disk_items.push((pos, b_key, prepared, range));
+                }
+            }
+        }
+
+        let mut resolved_items = mem_hits;
+        if !disk_items.is_empty() {
+            let keys: Vec<String> = disk_items.iter().map(|(_, k, _, _)| k.clone()).collect();
+            let fetched = self.cache_v2.get_layer_b_batch(&keys);
+            let mut mem_guard = self.linguistic_units_mem.lock().unwrap();
+            for ((pos, b_key, prepared, range), maybe_record) in
+                disk_items.into_iter().zip(fetched)
+            {
+                let Some((doc, skel)) = maybe_record else {
+                    continue;
+                };
+                if doc.schema != readux_nlp::model::SCHEMA
+                    || doc.phrase.schema != readux_nlp::phrase::SCHEMA
+                    || doc.construction.schema != construction::SCHEMA
+                    || doc.text.len() != prepared.text.len()
+                    || doc.external_sources.is_empty()
+                    || skel.schema != crate::dictionary::targets::LOOKUP_SKELETON_SCHEMA
+                {
+                    continue;
+                }
+                let doc = Arc::new(doc);
+                let skel = Arc::new(skel);
+                let est = estimate_document_bytes(&doc) + skel.estimated_bytes();
+                mem_guard.insert_sized(
+                    b_key,
+                    Arc::new(CachedLayerBUnit {
+                        document: doc.clone(),
+                        skeleton: skel.clone(),
+                    }),
+                    est,
+                );
+                resolved_items.push((pos, range, doc, skel));
+            }
+        }
+
+        let (metas, used_empty_fallback) = if let Some((m, _)) = self.dict_meta_snapshot_if_ready() {
+            (m, false)
+        } else if allow_empty_meta_fallback {
+            (Vec::new(), !resolved_items.is_empty())
+        } else {
+            (self.dict_meta_snapshot().0, false)
+        };
+
+        let mut out: Vec<Option<(Arc<UnifiedDocument>, Arc<IndexedLookupTargetGroup>)>> =
+            vec![None; indices.len()];
+        for (pos, range, doc, skel) in resolved_items {
+            if let Ok(group) = resolve_skeleton(&skel, range, &metas) {
+                let lookup = Arc::new(IndexedLookupTargetGroup::new(group));
+                out[pos] = Some((self.document_for_timing(doc, timing_enabled), lookup));
+            }
+        }
+        (out, used_empty_fallback)
     }
 
     /// 无推理缓存回读：仅读取 Layer B `(document, skeleton)`，随后纯内存执行 `resolve_skeleton`。
