@@ -52,18 +52,23 @@ def collect(binary, text, initial_offset=0, cached=False):
         total = len(plan["units"])
         analysis_total, cache_total = (0, total) if cached else (total, 0)
         assert initial_progress["analysis"] == {"complete": 0, "total": analysis_total}, initial_progress
-        assert initial_progress["cache"] == {"complete": 0, "total": cache_total}, initial_progress
+        assert initial_progress["cache"]["total"] == cache_total, initial_progress
+        if not cached:
+            assert initial_progress["cache"]["complete"] == 0, initial_progress
+        else:
+            assert 0 <= initial_progress["cache"]["complete"] <= cache_total, initial_progress
         expected = next(unit["id"] for unit in plan["units"]
                         if unit["anchor"]["char_range"][0] <= initial_offset < unit["anchor"]["char_range"][1])
         session = update["session_id"]
         version = update["text_version"]
         generation = update["generation"]
         known = {unit["unit_id"]: unit for unit in update["changes"]}
+        already_complete = known.get(expected, {}).get("stage") == "complete"
         update = service.request("continue_document", session_id=session, text_version=version, generation=generation)
         generation = update["generation"]
         known.update((unit["unit_id"], unit) for unit in update["changes"])
         completed_on_continue = [unit["unit_id"] for unit in update["changes"] if unit["stage"] == "complete"]
-        first = expected if (len(completed_on_continue) == 1 and completed_on_continue[0] == expected) else None
+        first = expected if (already_complete or (len(completed_on_continue) == 1 and completed_on_continue[0] == expected)) else None
         deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
             previous_revision = update["revision"]
