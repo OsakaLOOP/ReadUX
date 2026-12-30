@@ -54,8 +54,39 @@ export function useReaderLookupSession(params: {
   const lookupAnchor = shallowRef<RectSnapshot | null>(null);
   const lookupCompanion = ref<"component" | "detail" | null>(null);
   let positionObserver: ResizeObserver | null = null;
+  let positionRafId: number | null = null;
   let closeTimer: number | undefined;
   let lastPointerPos: { x: number; y: number } | null = null;
+
+  function boxEqual(a: FloatingPanelBox, b: FloatingPanelBox): boolean {
+    return (
+      Math.abs(a.left - b.left) < 0.5
+      && Math.abs(a.top - b.top) < 0.5
+      && Math.abs(a.width - b.width) < 0.5
+      && Math.abs(a.maxHeight - b.maxHeight) < 0.5
+    );
+  }
+
+  function assignBox(target: { value: FloatingPanelBox }, next: FloatingPanelBox) {
+    if (!boxEqual(target.value, next)) {
+      target.value = next;
+    }
+  }
+
+  function cancelPositionFrame() {
+    if (positionRafId !== null) {
+      cancelAnimationFrame(positionRafId);
+      positionRafId = null;
+    }
+  }
+
+  function scheduleRefreshLookupPosition() {
+    if (positionRafId !== null) return;
+    positionRafId = requestAnimationFrame(() => {
+      positionRafId = null;
+      refreshLookupPosition();
+    });
+  }
 
   function intrinsicPanelSize(panelId: string, fallback: Size): Size {
     const el = document.getElementById(panelId);
@@ -100,9 +131,9 @@ export function useReaderLookupSession(params: {
         : null;
       const connSize = intrinsicPanelSize(params.panelIds.connection, { width: Math.min(400, width), height: 310 });
       const placed = placeMorphologyPanels(snap, entrySize, connSize, dictSize, vp, wm);
-      detailPlacement.value = placed.entry;
-      connectionPlacement.value = placed.connection;
-      lookupPlacement.value = placed.dictionary;
+      assignBox(detailPlacement, placed.entry);
+      assignBox(connectionPlacement, placed.connection);
+      assignBox(lookupPlacement, placed.dictionary);
       return;
     }
 
@@ -124,20 +155,21 @@ export function useReaderLookupSession(params: {
     );
     const useWholeAsPrimary = wm ? (companion === "component" && Boolean(placed.whole)) : (Boolean(companion) && Boolean(placed.whole));
     const primaryBox = useWholeAsPrimary ? placed.whole! : placed.component;
-    lookupPlacement.value = {
+    assignBox(lookupPlacement, {
       left: primaryBox.left,
       top: primaryBox.top,
       width: primaryBox.width,
       maxHeight: primaryBox.maxHeight,
-    };
+    });
     if (useWholeAsPrimary || (!wm && companion)) {
-      componentPlacement.value = {
+      const nextCompanion = {
         left: placed.component.left,
         top: placed.component.top,
         width: placed.component.width,
         maxHeight: placed.component.maxHeight,
       };
-      detailPlacement.value = componentPlacement.value;
+      assignBox(componentPlacement, nextCompanion);
+      assignBox(detailPlacement, nextCompanion);
     }
   }
 
@@ -148,6 +180,7 @@ export function useReaderLookupSession(params: {
   }
 
   function observeLookupPosition() {
+    cancelPositionFrame();
     positionObserver?.disconnect();
     const ids = [
       params.panelIds.primary,
@@ -162,7 +195,7 @@ export function useReaderLookupSession(params: {
       ...ids.map((id) => document.querySelector(`[data-explanation-content="${id}"]`)),
     ].filter((el): el is Element => Boolean(el));
     if (!elements.length) return;
-    positionObserver = new ResizeObserver(refreshLookupPosition);
+    positionObserver = new ResizeObserver(scheduleRefreshLookupPosition);
     elements.forEach((el) => positionObserver?.observe(el));
   }
 
@@ -265,6 +298,7 @@ export function useReaderLookupSession(params: {
 
   function clearSessionPlacement() {
     cancelCloseLookup();
+    cancelPositionFrame();
     positionObserver?.disconnect();
     lookupAnchor.value = null;
     lookupCompanion.value = null;

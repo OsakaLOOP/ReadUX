@@ -106,6 +106,7 @@ let scaleFrame = 0;
 let scrollFrame = 0;
 let positioned = false;
 let observer: ResizeObserver | undefined;
+let resizeRaf = 0;
 let activeHoverRange: [number, number] | null = null;
 let activeHoverKey: string | null = null;
 let panState: { pointerId: number; startX: number; startY: number; scrollLeft: number; scrollTop: number; moved: boolean } | null = null;
@@ -203,9 +204,17 @@ onMounted(() => {
   viewportHeight.value = element.clientHeight;
   currentScale.value = targetScale.value;
   observer = new ResizeObserver(() => {
-    viewportWidth.value = element.clientWidth;
-    viewportHeight.value = element.clientHeight;
-    updateOverflow();
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      const el = viewport.value;
+      if (!el) return;
+      const nextW = el.clientWidth;
+      const nextH = el.clientHeight;
+      if (Math.abs(nextW - viewportWidth.value) >= 0.5) viewportWidth.value = nextW;
+      if (Math.abs(nextH - viewportHeight.value) >= 0.5) viewportHeight.value = nextH;
+      updateOverflow();
+    });
   });
   observer.observe(element);
   void nextTick(() => {
@@ -562,6 +571,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame);
   cancelAnimationFrame(scaleFrame);
   cancelAnimationFrame(scrollFrame);
+  cancelAnimationFrame(resizeRaf);
   clearHover();
   observer?.disconnect();
   window.removeEventListener("pointermove", onPanMove);

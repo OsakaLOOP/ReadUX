@@ -42,6 +42,7 @@ const localHoveredEdgeKey = ref<string | null>(null);
 const localHoveredBunsetsuKey = ref<string | null>(null);
 const localHoveredBandKey = ref<string | null>(null);
 let resizeObserver: ResizeObserver | null = null;
+let resizeRafId: number | null = null;
 let lastEmittedHeight = -1;
 let rangeLeaveTimer: ReturnType<typeof setTimeout> | null = null;
 let edgeLeaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -628,7 +629,13 @@ watch(
 onMounted(() => {
   if (rootRef.value) {
     lastEmittedHeight = rootRef.value.getBoundingClientRect().height;
-    resizeObserver = new ResizeObserver(() => emitResizedIfChanged());
+    resizeObserver = new ResizeObserver(() => {
+      if (resizeRafId !== null) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = null;
+        emitResizedIfChanged();
+      });
+    });
     resizeObserver.observe(rootRef.value);
   }
   void nextTick(() => {
@@ -638,6 +645,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (resizeRafId !== null) {
+    cancelAnimationFrame(resizeRafId);
+    resizeRafId = null;
+  }
   resizeObserver?.disconnect();
   clearAllDiagramHoversNow();
 });

@@ -50,19 +50,45 @@ const activeParticle = computed(() => active.value ? particleFor(active.value) :
 const particlePanelId = computed(() => `guide-${props.id}-particle-panel`);
 const particlePlacement = ref<PanelPlacement>({ left: -10000, top: -10000, width: 420, height: 320, maxHeight: 480 });
 let particleObserver: ResizeObserver | null = null;
+let particlePlaceRaf: number | null = null;
+function cancelParticlePlaceFrame() {
+  if (particlePlaceRaf !== null) {
+    cancelAnimationFrame(particlePlaceRaf);
+    particlePlaceRaf = null;
+  }
+}
+function schedulePlaceParticle() {
+  if (particlePlaceRaf !== null) return;
+  particlePlaceRaf = requestAnimationFrame(() => {
+    particlePlaceRaf = null;
+    placeParticle();
+  });
+}
 function placeParticle() {
   if (morphologyLayout.docked.value || !activeParticle.value || !anchor.value) return;
   const width = explanationPanelWidth(window.innerWidth, false);
   const panel = document.getElementById(particlePanelId.value);
   const intrinsic = panel ? measureIntrinsicPanel(panel) : { width, height: 320 };
-  particlePlacement.value = placeExplanationPanels(
+  const next = placeExplanationPanels(
     anchor.value,
     anchor.value,
     { width, height: intrinsic.height },
     { width: window.innerWidth, height: window.innerHeight },
   ).component;
+  const cur = particlePlacement.value;
+  if (
+    Math.abs(cur.left - next.left) < 0.5
+    && Math.abs(cur.top - next.top) < 0.5
+    && Math.abs(cur.width - next.width) < 0.5
+    && Math.abs(cur.height - next.height) < 0.5
+    && Math.abs(cur.maxHeight - next.maxHeight) < 0.5
+  ) {
+    return;
+  }
+  particlePlacement.value = next;
 }
 function connectParticleObserver() {
+  cancelParticlePlaceFrame();
   particleObserver?.disconnect();
   if (morphologyLayout.docked.value || !activeParticle.value) return;
   const targets = [
@@ -70,7 +96,7 @@ function connectParticleObserver() {
     document.querySelector(`[data-explanation-content="${particlePanelId.value}"]`),
   ].filter((node): node is Element => Boolean(node));
   if (!targets.length) return;
-  particleObserver = new ResizeObserver(placeParticle);
+  particleObserver = new ResizeObserver(schedulePlaceParticle);
   targets.forEach((node) => particleObserver?.observe(node));
 }
 watch([activeParticle, anchor, morphologyLayout.mode], () => {
@@ -106,6 +132,7 @@ function close() {
   wholeLookup.value = null;
   componentLookup.value = null;
   sourceElement.value = null;
+  cancelParticlePlaceFrame();
   particleObserver?.disconnect();
   particlePlacement.value = { left: -10000, top: -10000, width: 420, height: 320, maxHeight: 480 };
 }
@@ -332,6 +359,7 @@ onMounted(() => {
   window.addEventListener("scroll", onViewportChange, true);
 });
 onBeforeUnmount(() => {
+  cancelParticlePlaceFrame();
   particleObserver?.disconnect();
   window.removeEventListener("pointermove", monitorPointer);
   close();

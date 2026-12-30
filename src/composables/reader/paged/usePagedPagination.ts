@@ -957,6 +957,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
 
   // 8. Resize / 面板联动重排 / 滚轮 / 宽度观察
   let resizeObserver: ResizeObserver | null = null;
+  let resizeRafId: number | null = null;
   let resizeTimer: number | null = null;
   let pendingResizeAnchor: { offset: number; imageOrdinal: number | null } | null = null;
   let panelSyncSeq = 0;
@@ -1103,33 +1104,38 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     }
     if (stageViewportRef.value && typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver((entries) => {
-        if (isPanelTransitioning.value) return;
-        const rect = stageViewportRef.value?.getBoundingClientRect() ?? entries[0]?.contentRect;
-        if (!rect) return;
-        const nextW = Math.max(240, rect.width);
-        const nextH = Math.max(240, rect.height);
-        if (Math.abs(nextW - viewportWidth.value) < 1 && Math.abs(nextH - viewportHeight.value) < 1) {
-          return;
-        }
-        if (pendingResizeAnchor === null) {
-          pendingResizeAnchor = {
-            offset: anchorTracker.offset,
-            imageOrdinal: anchorTracker.imageOrdinal,
-          };
-        }
-        viewportWidth.value = nextW;
-        viewportHeight.value = nextH;
-        if (resizeTimer !== null) window.clearTimeout(resizeTimer);
-        resizeTimer = window.setTimeout(() => {
-          resizeTimer = null;
-          const pending = pendingResizeAnchor;
-          pendingResizeAnchor = null;
-          if (pending) {
-            measureCurrentSection(pending.offset, { imageOnlyOrdinal: pending.imageOrdinal });
-          } else {
-            measureCurrentSection();
+        if (isPanelTransitioning.value || resizeRafId !== null) return;
+        const fallbackRect = entries[0]?.contentRect;
+        resizeRafId = requestAnimationFrame(() => {
+          resizeRafId = null;
+          if (isPanelTransitioning.value) return;
+          const rect = stageViewportRef.value?.getBoundingClientRect() ?? fallbackRect;
+          if (!rect) return;
+          const nextW = Math.max(240, rect.width);
+          const nextH = Math.max(240, rect.height);
+          if (Math.abs(nextW - viewportWidth.value) < 1 && Math.abs(nextH - viewportHeight.value) < 1) {
+            return;
           }
-        }, 120);
+          if (pendingResizeAnchor === null) {
+            pendingResizeAnchor = {
+              offset: anchorTracker.offset,
+              imageOrdinal: anchorTracker.imageOrdinal,
+            };
+          }
+          viewportWidth.value = nextW;
+          viewportHeight.value = nextH;
+          if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(() => {
+            resizeTimer = null;
+            const pending = pendingResizeAnchor;
+            pendingResizeAnchor = null;
+            if (pending) {
+              measureCurrentSection(pending.offset, { imageOnlyOrdinal: pending.imageOrdinal });
+            } else {
+              measureCurrentSection();
+            }
+          }, 120);
+        });
       });
       resizeObserver.observe(stageViewportRef.value);
     }
@@ -1144,6 +1150,10 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     slideController.dispose();
     flushProgressNow();
     hooks.onUnmountCleanup?.();
+    if (resizeRafId !== null) {
+      cancelAnimationFrame(resizeRafId);
+      resizeRafId = null;
+    }
     resizeObserver?.disconnect();
     if (resizeTimer !== null) window.clearTimeout(resizeTimer);
     if (rangeRequestTimer !== null) window.clearTimeout(rangeRequestTimer);

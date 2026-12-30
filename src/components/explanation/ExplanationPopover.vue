@@ -56,6 +56,34 @@ const placement = ref<PopoverPlacement>({
 const panelWidth = ref(420);
 const connectionPlacement = ref<PanelPlacement | null>(null);
 let observer: ResizeObserver | null = null;
+let placeRafId: number | null = null;
+
+function panelPlacementEqual(a: PanelPlacement | undefined, b: PanelPlacement | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    Math.abs(a.left - b.left) < 0.5
+    && Math.abs(a.top - b.top) < 0.5
+    && Math.abs(a.width - b.width) < 0.5
+    && Math.abs(a.height - b.height) < 0.5
+    && Math.abs(a.maxHeight - b.maxHeight) < 0.5
+  );
+}
+
+function cancelPlaceFrame() {
+  if (placeRafId !== null) {
+    cancelAnimationFrame(placeRafId);
+    placeRafId = null;
+  }
+}
+
+function schedulePlace() {
+  if (placeRafId !== null) return;
+  placeRafId = requestAnimationFrame(() => {
+    placeRafId = null;
+    place();
+  });
+}
 
 function intrinsicPanelSize(panelId: string): Size | undefined {
   const panel = document.getElementById(panelId);
@@ -86,8 +114,15 @@ function place() {
   if (props.detail?.connection && connectionSize && entrySize !== undefined) {
     const stacked = placeMorphologyPanels(props.anchor, entrySize, connectionSize,
       wholeSize ?? { width: panelWidth.value, height: 320 }, { width: window.innerWidth, height: window.innerHeight });
-    placement.value = { component: stacked.entry, whole: stacked.dictionary };
-    connectionPlacement.value = stacked.connection;
+    if (
+      !panelPlacementEqual(placement.value.component, stacked.entry)
+      || !panelPlacementEqual(placement.value.whole, stacked.dictionary)
+    ) {
+      placement.value = { component: stacked.entry, whole: stacked.dictionary };
+    }
+    if (!panelPlacementEqual(connectionPlacement.value ?? undefined, stacked.connection)) {
+      connectionPlacement.value = stacked.connection;
+    }
     return;
   }
   if (!componentSize) {
@@ -95,13 +130,19 @@ function place() {
     return;
   }
   connectionPlacement.value = null;
-  placement.value = placeExplanationPanels(
+  const nextPlacement = placeExplanationPanels(
     props.anchor,
     props.componentAnchor,
     componentSize,
     { width: window.innerWidth, height: window.innerHeight },
     wholeSize,
   );
+  if (
+    !panelPlacementEqual(placement.value.component, nextPlacement.component)
+    || !panelPlacementEqual(placement.value.whole, nextPlacement.whole)
+  ) {
+    placement.value = nextPlacement;
+  }
   floatDebug.snapshot("layout", {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     panelWidth: panelWidth.value,
@@ -126,8 +167,9 @@ async function connectAndPlace() {
   const hasWhole = Boolean(props.wholeLookup || props.wholeLoading);
   panelWidth.value = props.detail?.connection ? morphologyPanelWidths(window.innerWidth).morphology : explanationPanelWidth(window.innerWidth, hasWhole);
   await nextTick();
+  cancelPlaceFrame();
   observer?.disconnect();
-  observer = new ResizeObserver(place);
+  observer = new ResizeObserver(schedulePlace);
   const contents = [
     document.querySelector(`[data-explanation-content="${wholePanelId.value}"]`),
     document.querySelector(`[data-explanation-content="${componentPanelId.value}"]`),
@@ -188,6 +230,7 @@ watch(
 
 onMounted(() => window.addEventListener("resize", connectAndPlace));
 onBeforeUnmount(() => {
+  cancelPlaceFrame();
   observer?.disconnect();
   window.removeEventListener("resize", connectAndPlace);
 });

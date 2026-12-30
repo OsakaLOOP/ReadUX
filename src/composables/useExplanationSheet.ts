@@ -15,20 +15,41 @@ export function useExplanationSheet(layout: MorphologyLayoutState) {
   let start = { y: 0, height: 0 };
   let manual = false;
   let observer: ResizeObserver | undefined;
+  let measureRafId: number | null = null;
+
+  function cancelMeasureFrame() {
+    if (measureRafId !== null) {
+      cancelAnimationFrame(measureRafId);
+      measureRafId = null;
+    }
+  }
+
+  function scheduleMeasure() {
+    if (measureRafId !== null) return;
+    measureRafId = requestAnimationFrame(() => {
+      measureRafId = null;
+      measure();
+    });
+  }
 
   function measure() {
     const root = element.value;
     const content = root?.querySelector<HTMLElement>("[data-explanation-flow]");
     if (!root || !content || layout.mode.value !== "sheet") return;
     if (!content.querySelector("[data-explanation-panel]") || content.querySelector('[aria-busy="true"]')) return;
-    viewportHeight.value = window.innerHeight;
-    contentHeight.value = content.getBoundingClientRect().height;
-    dictionaryHeight.value = content.querySelector<HTMLElement>(".tooltip-panel")?.offsetHeight ?? contentHeight.value;
-    height.value = Math.min(maximum.value, manual ? height.value : Math.max(height.value, preferred.value));
+    const nextVp = window.innerHeight;
+    const nextContent = content.getBoundingClientRect().height;
+    const nextDict = content.querySelector<HTMLElement>(".tooltip-panel")?.offsetHeight ?? nextContent;
+    if (Math.abs(nextVp - viewportHeight.value) >= 0.5) viewportHeight.value = nextVp;
+    if (Math.abs(nextContent - contentHeight.value) >= 0.5) contentHeight.value = nextContent;
+    if (Math.abs(nextDict - dictionaryHeight.value) >= 0.5) dictionaryHeight.value = nextDict;
+    const nextHeight = Math.min(maximum.value, manual ? height.value : Math.max(height.value, preferred.value));
+    if (Math.abs(nextHeight - height.value) >= 0.5) height.value = nextHeight;
   }
 
   async function reconnect() {
     await nextTick();
+    cancelMeasureFrame();
     observer?.disconnect();
     const content = element.value?.querySelector("[data-explanation-flow]");
     if (content) observer?.observe(content);
@@ -75,11 +96,12 @@ export function useExplanationSheet(layout: MorphologyLayoutState) {
     }
   }, { flush: "post" });
   onMounted(() => {
-    observer = new ResizeObserver(measure);
+    observer = new ResizeObserver(scheduleMeasure);
     window.addEventListener("resize", reconnect);
     void reconnect();
   });
   onBeforeUnmount(() => {
+    cancelMeasureFrame();
     observer?.disconnect();
     window.removeEventListener("resize", reconnect);
   });
