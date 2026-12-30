@@ -7,9 +7,9 @@ mod tests;
 pub use meta_cache::DictionaryStats;
 
 use self::meta_cache::{
-    compute_matrix_cache_key, open_readonly_connection, raw_entry, reference_matches_reading,
-    DefinitionBlockCache, DictionaryDatabase, MatrixCache, PresentationCache, RawEntry,
-    SQL_EXACT_HEADWORD, SQL_KEY_LOOKUP,
+    compute_matrix_cache_key, open_readonly_connection, raw_entry, DefinitionBlockCache,
+    DictionaryDatabase, MatrixCache, PresentationCache, RawEntry, SQL_EXACT_HEADWORD,
+    SQL_KEY_LOOKUP,
 };
 use crate::dictionary::meta_index::{DictMetaIndex, DictRouteFlags};
 use crate::dictionary::model::{
@@ -121,9 +121,12 @@ impl DictionaryEngine {
             };
             meta_indices.push(Arc::new(meta_index));
             let has_previews = connection
-                .query_row("SELECT EXISTS(SELECT 1 FROM entry_previews)", [], |row| {
-                    row.get::<_, bool>(0)
-                })
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM entry_previews) \
+                     AND COALESCE((SELECT version FROM entry_preview_meta LIMIT 1), 0) = ?1",
+                    [bundle::PREVIEW_SCHEMA_VERSION],
+                    |row| row.get::<_, bool>(0),
+                )
                 .unwrap_or(false);
             databases.push(DictionaryDatabase {
                 name: source_name,
@@ -569,7 +572,10 @@ impl DictionaryEngine {
         let database = &self.databases[database_index];
         if let Ok(mut statement) = database.connection.prepare_cached(
             "SELECT target FROM aliases \
-             WHERE alias = ?1 OR normalized_alias = ?2",
+             WHERE alias = ?1 OR normalized_alias = ?2 \
+             UNION \
+             SELECT target FROM alias_keys \
+             WHERE kind = 0 AND normalized_value = ?2",
         ) {
             targets = statement
                 .query_map([headword, &normalized], |row| row.get::<_, String>(0))
@@ -942,39 +948,45 @@ impl DictionaryLookupBackend for DictionaryEngine {
         seeds: &mut [lookup_state::DictionaryFormSeed],
         discovery_entries: &[DictEntry],
         effective_reading: Option<&str>,
-        timing: &mut DictionaryLookupTiming,
+        _timing: &mut DictionaryLookupTiming,
     ) {
-        let words = seeds
-            .iter()
-            .flat_map(|seed| {
-                seed.variants
-                    .iter()
-                    .map(|variant| variant.surface_form.clone())
-            })
-            .collect::<HashSet<_>>();
-        let started = Instant::now();
-        let references = self.resolve_exact_forms_batch(&words);
-        timing.sqlite_ms += started.elapsed().as_millis() as u64;
+        let mut prepared_by_surface: HashMap<
+            String,
+            crate::dictionary::meta_index::PreparedFormCheck,
+        > = HashMap::new();
+        for seed in seeds.iter() {
+            for variant in &seed.variants {
+                prepared_by_surface
+                    .entry(variant.surface_form.clone())
+                    .or_insert_with(|| {
+                        crate::dictionary::meta_index::PreparedFormCheck::new(
+                            &variant.surface_form,
+                            effective_reading,
+                        )
+                    });
+            }
+        }
         for seed in seeds {
             seed.available_dictionary_names.clear();
-            for database in &self.databases {
-                let discovered = discovery_entries.iter().any(|entry| {
+            for (dict_idx, database) in self.databases.iter().enumerate() {
+                let mut available = discovery_entries.iter().any(|entry| {
                     entry.dict_name == database.name
                         && is_substantive(entry)
                         && lookup_state::entry_matches_reading(entry, effective_reading)
                         && lookup_state::entry_matches_form(entry, &seed.display_form)
                 });
-                let mut available = discovered;
-                for variant in &seed.variants {
-                    if available {
-                        break;
+                if !available {
+                    if let Some(meta) = self.meta_indices.get(dict_idx) {
+                        for variant in &seed.variants {
+                            if let Some(prep) = prepared_by_surface.get(variant.surface_form.as_str())
+                            {
+                                if meta.check_prepared(prep).0 {
+                                    available = true;
+                                    break;
+                                }
+                            }
+                        }
                     }
-                    available = references.get(&variant.surface_form).is_some_and(|items| {
-                        items.iter().any(|item| {
-                            item.dict_name == database.name
-                                && reference_matches_reading(item, effective_reading)
-                        })
-                    });
                 }
                 if available && !seed.available_dictionary_names.contains(&database.name) {
                     seed.available_dictionary_names.push(database.name.clone());

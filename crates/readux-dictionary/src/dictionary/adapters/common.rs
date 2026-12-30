@@ -144,7 +144,15 @@ pub fn finish(
     if occurrence.header.display_form.is_empty() {
         occurrence.header.display_form = "未识别词头".to_string();
     }
-    let display_form = canonical_display_form(&occurrence.header.display_form);
+    let is_affix = matches!(
+        occurrence.entry_kind.as_str(),
+        "prefix" | "suffix" | "bound_morpheme"
+    );
+    let display_form = if is_affix {
+        expand_optional_kana_display(&occurrence.header.display_form)
+    } else {
+        canonical_display_form(&occurrence.header.display_form)
+    };
     if !display_form.is_empty() && display_form != occurrence.header.display_form {
         occurrence.header.display_form = display_form.clone();
         occurrence.header.canonical_form = Some(display_form.clone());
@@ -196,7 +204,7 @@ pub fn finish(
     occurrence
 }
 
-fn canonical_display_form(value: &str) -> String {
+fn expand_optional_kana_display(value: &str) -> String {
     let chars = value.chars().collect::<Vec<_>>();
     let mut result = String::new();
     let mut index = 0;
@@ -223,6 +231,10 @@ fn canonical_display_form(value: &str) -> String {
         index += 1;
     }
     result
+}
+
+fn canonical_display_form(value: &str) -> String {
+    expand_optional_kana_display(value)
         .trim_start_matches(['－', '‐', '‑', '–', '—', '-'])
         .to_string()
 }

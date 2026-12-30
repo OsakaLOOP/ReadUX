@@ -40,11 +40,17 @@ pub fn adapt(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .unwrap_or(indexed_headword);
+    let entry_kind = detect_kind(&root, definition);
     let foreign_origin = foreign_origin(&root, definition);
     let forms = if foreign_origin.is_some() {
         vec![indexed_form.to_string()]
     } else {
-        scoped_forms(&root)
+        let hy_forms = scoped_forms(&root);
+        if hy_forms.is_empty() && entry_kind == "kanji" {
+            kanji_scoped_forms(&root)
+        } else {
+            hy_forms
+        }
     };
     let display_form = choose_display_form(indexed_form, &forms);
     let example_form = if indexed_form.is_empty() {
@@ -59,8 +65,13 @@ pub fn adapt(
         .filter(|value| !value.is_empty())
         .or_else(|| structured_reading.map(common::normalize_reading));
 
+    let suppress_parenthesized_indexed = !forms.is_empty()
+        && (indexed_form.contains('(') || indexed_form.contains('（'))
+        && (entry_kind == "kanji"
+            || crate::dictionary::lookup_state::expand_parenthesized_alternative(indexed_form)
+                .is_some());
     let mut occurrence = AdaptedOccurrence {
-        entry_kind: detect_kind(&root, definition).to_string(),
+        entry_kind: entry_kind.to_string(),
         header: crate::dictionary::model::DictionaryOccurrenceHeader {
             display_form: display_form.clone(),
             canonical_form: Some(display_form.clone()),
@@ -78,7 +89,9 @@ pub fn adapt(
                     .to_string(),
                 })
                 .chain(
-                    (!indexed_form.is_empty() && !forms.iter().any(|form| form == indexed_form))
+                    (!indexed_form.is_empty()
+                        && !suppress_parenthesized_indexed
+                        && !forms.iter().any(|form| form == indexed_form))
                         .then(|| DictionaryForm {
                             form: indexed_form.to_string(),
                             reading: None,
@@ -200,16 +213,6 @@ pub fn adapt(
         }
     }
     if occurrence.senses.is_empty() {
-        if occurrence.header.pos_tags.is_empty() {
-            if let Some(captures) = POS_RE.captures(&visible) {
-                if let Some(value) = captures.get(1) {
-                    occurrence
-                        .header
-                        .pos_tags
-                        .push(common::tag("pos", value.as_str()));
-                }
-            }
-        }
         let mut containers = Vec::new();
         collect_top_pair_containers(&root, &mut containers);
         for container in containers {
@@ -228,6 +231,17 @@ pub fn adapt(
                 &mut counter,
             ) {
                 occurrence.senses.push(sense);
+            }
+        }
+        // 仅当条目未能解析出任何结构化义项时，再降级从全文抓取全局词性，避免将局部义项用法说明误当词性。
+        if occurrence.header.pos_tags.is_empty() && occurrence.senses.is_empty() {
+            if let Some(captures) = POS_RE.captures(&visible) {
+                if let Some(value) = captures.get(1) {
+                    let label = common::normalize_visible_text(value.as_str());
+                    if is_valid_pos_label(&label) {
+                        occurrence.header.pos_tags.push(common::tag("pos", label));
+                    }
+                }
             }
         }
     }
@@ -293,17 +307,41 @@ fn scoped_forms(root: &HtmlElement) -> Vec<String> {
     let mut forms = Vec::new();
     for element in elements {
         let value = common::normalize_visible_text(&element.text())
-            .replace('▽', "")
-            .replace('△', "")
-            .replace('▼', "")
-            .replace('▲', "")
-            .replace('〈', "")
-            .replace('〉', "");
+            .replace(['▽', '△', '▼', '▲', '〈', '〉', '《', '》'], "");
+        if value.is_empty() {
+            continue;
+        }
+        if let Some(expanded) =
+            crate::dictionary::lookup_state::expand_parenthesized_alternative(&value)
+        {
+            for item in expanded {
+                if !item.is_empty() && !forms.contains(&item) {
+                    forms.push(item);
+                }
+            }
+        } else if !forms.contains(&value) {
+            forms.push(value);
+        }
+    }
+    forms
+}
+
+fn kanji_scoped_forms(root: &HtmlElement) -> Vec<String> {
+    let mut elements = Vec::new();
+    root.all_by_name("kh", &mut elements);
+    let mut forms = Vec::new();
+    for element in elements {
+        let value = common::normalize_visible_text(&element.text())
+            .replace(['▽', '△', '▼', '▲', '〈', '〉', '《', '》'], "");
         if !value.is_empty() && !forms.contains(&value) {
             forms.push(value);
         }
     }
     forms
+}
+
+fn is_valid_pos_label(label: &str) -> bool {
+    !label.is_empty() && !label.contains("用い") && !label.contains("使う")
 }
 
 fn choose_display_form(indexed_headword: &str, forms: &[String]) -> String {
@@ -373,7 +411,7 @@ fn global_pos_label(root: &HtmlElement) -> Option<String> {
         .captures(&common::normalize_visible_text(&prefix.text()))
         .and_then(|captures| captures.get(1))
         .map(|value| common::normalize_visible_text(value.as_str()))
-        .filter(|value| !value.is_empty())
+        .filter(|value| is_valid_pos_label(value))
 }
 
 fn historical_conjugation(root: &HtmlElement) -> Option<(String, String)> {
@@ -1710,5 +1748,68 @@ mod tests {
         assert_eq!(normalize_sense_marker("㊿"), "50");
         assert_eq!(normalize_sense_marker("一"), "一");
         assert_eq!(normalize_sense_marker("㋐"), "㋐");
+    }
+
+    #[test]
+    fn strips_double_angle_brackets_and_extracts_kanji_kh_forms() {
+        let asu = r#"<p indent="0"><span class="bss">あす</span>【<hy>《明日》</hy>】<br/><div class="leftnull"><div class="no">① </div><div class="lefta">今日の次の日。</div></div></p>"#;
+        let occ = adapt("明日", "あす【明日】", Some("あす"), asu)
+            .into_iter()
+            .next()
+            .expect("应生成明日");
+        assert_eq!(occ.header.display_form, "明日");
+        assert!(occ
+            .header
+            .scoped_forms
+            .iter()
+            .all(|f| !f.form.contains('《') && !f.form.contains('》')));
+
+        let eki = r#"<p type="漢字" indent="0"><span class="deco" type="round-rect">漢</span><span class="bss">えき</span>【<kh>駅</kh>（<kh>驛</kh>）】<br/><div class="leftnull"><div class="no">① </div><div class="lefta">停車場。</div></div></p>"#;
+        let kanji = adapt("駅(驛)", "えき【駅（驛）】", Some("えき"), eki)
+            .into_iter()
+            .next()
+            .expect("应生成漢字条");
+        assert_eq!(kanji.entry_kind, "kanji");
+        assert_eq!(kanji.header.display_form, "駅");
+        let forms: Vec<&str> = kanji
+            .header
+            .scoped_forms
+            .iter()
+            .map(|f| f.form.as_str())
+            .collect();
+        assert_eq!(forms, vec!["駅", "驛"]);
+
+        let arawasu = r#"<p indent="0"><span class="bss">あらわす</span>【<hy>表す（表わす）</hy>・<hy>現す（現わす）</hy>・<hy>顕す</hy>】<br/><div class="leftnull"><div class="no">① </div><div class="lefta">外に出して示す。</div></div></p>"#;
+        let alt = adapt(
+            "表す(表わす)",
+            "あらわす【表す（表わす）・現す（現わす）・顕す】",
+            Some("あらわす"),
+            arawasu,
+        )
+        .into_iter()
+        .next()
+        .expect("应生成表す");
+        assert_eq!(alt.header.display_form, "表す");
+        let alt_forms: Vec<&str> = alt
+            .header
+            .scoped_forms
+            .iter()
+            .map(|f| f.form.as_str())
+            .collect();
+        assert_eq!(alt_forms, vec!["表す", "表わす", "現す", "現わす", "顕す"]);
+    }
+
+    #[test]
+    fn does_not_promote_local_adverbial_usage_note_as_global_pos() {
+        let kimochi = r#"<p indent="0"><span class="bss">き もち</span>【<hy>気持（ち）</hy>】<br/><div class="leftnull"><div class="no">① </div><div class="lefta">感じや心の中の思い。</div><div class="no">⑤ </div><div class="lefta">（副詞的に用いて）ほんの少し。</div></div></p>"#;
+        let occ = adapt("気持", "きもち【気持】", Some("きもち"), kimochi)
+            .into_iter()
+            .next()
+            .expect("应生成気持ち");
+        assert!(
+            occ.header.pos_tags.is_empty(),
+            "unexpected pos_tags: {:?}",
+            occ.header.pos_tags
+        );
     }
 }

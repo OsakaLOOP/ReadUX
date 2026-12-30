@@ -8,7 +8,7 @@ use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: u32 = 4;
-const PREVIEW_SCHEMA_VERSION: u32 = 2;
+pub(crate) const PREVIEW_SCHEMA_VERSION: u32 = 3;
 const MAGIC: &[u8; 8] = b"KDICT\0\x01\0";
 const CANONICAL_ENTRY: u8 = 0;
 const ALIAS_ENTRY: u8 = 1;

@@ -440,6 +440,14 @@ pub(super) fn token_forms(token: &MorphemeToken) -> Vec<QueryForm> {
                     })
         })
         .cloned()
+        .map(|mut query| {
+            if query.kind == "lemma" {
+                if let Some(cleaned) = strip_unidic_foreign_lemma_suffix(&query.form) {
+                    query.form = cleaned.to_string();
+                }
+            }
+            query
+        })
         .collect::<Vec<_>>();
     forms.sort_by_key(|query| {
         if query.kind == "potential_lemma" || (!inflected && query.kind == "observed") {
@@ -460,6 +468,39 @@ pub(super) fn token_forms(token: &MorphemeToken) -> Vec<QueryForm> {
         ));
     }
     unique_forms(forms)
+}
+
+/// 剥离 UniDic 外来语词元附加的 `-<ASCII原词>` 后缀（如 `コーヒー-coffee` → `コーヒー`），避免进入查询形列表。
+fn strip_unidic_foreign_lemma_suffix(form: &str) -> Option<&str> {
+    let (head, tail) = form.split_once('-')?;
+    if head.is_empty() || tail.is_empty() || head.is_ascii() {
+        return None;
+    }
+    if tail.is_ascii() && tail.bytes().any(|b| b.is_ascii_alphabetic()) {
+        Some(head)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod foreign_lemma_tests {
+    use super::strip_unidic_foreign_lemma_suffix;
+
+    #[test]
+    fn strips_unidic_foreign_lemma_suffix_without_touching_native_hyphens() {
+        assert_eq!(
+            strip_unidic_foreign_lemma_suffix("コーヒー-coffee"),
+            Some("コーヒー")
+        );
+        assert_eq!(
+            strip_unidic_foreign_lemma_suffix("ティーシャツ-T-shirt"),
+            Some("ティーシャツ")
+        );
+        assert_eq!(strip_unidic_foreign_lemma_suffix("ゼロ-スピンドル"), None);
+        assert_eq!(strip_unidic_foreign_lemma_suffix("Wi-Fi"), None);
+        assert_eq!(strip_unidic_foreign_lemma_suffix("本-"), None);
+    }
 }
 
 // 作者注音覆盖完整范围，间隙沿用假名正文或完整 token 的读音。

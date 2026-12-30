@@ -28,7 +28,10 @@ use crate::dictionary::{
     lookup_state,
     model::DictionaryLookupTiming,
     presentation,
-    target_source::{is_kana_query, is_substantive, normalize_form, normalize_reading, presentations_to_dict_entries, target_meta_from_dict_entry},
+    target_source::{
+        is_kana_query, is_substantive, normalize_form, presentations_to_dict_entries,
+        target_meta_from_dict_entry,
+    },
 };
 use flate2::read::ZlibDecoder;
 #[cfg(feature = "desktop")]
@@ -45,7 +48,7 @@ use std::sync::Arc;
 
 pub const KMETA_MAGIC: &[u8; 8] = b"RDXKMT01";
 pub const KMETA_FORMAT_VERSION: u32 = 1;
-pub const KMETA_SCHEMA_VERSION: u32 = 1;
+pub const KMETA_SCHEMA_VERSION: u32 = 2;
 
 // `key_route` 位定义（Stage 3 跳库路由）
 pub const ROUTE_DIRECT_KEY: u8 = 1 << 0;
@@ -151,7 +154,8 @@ impl PreparedFormCheck {
         let alias_reading_fp = clean_reading
             .or_else(|| is_kana_query(form).then_some(form))
             .map(|v| fp64_nz(&lookup_state::normalize_reading_identity(v)));
-        let requested_reading_fp = clean_reading.map(|v| fp64_nz(&normalize_reading(v)));
+        let requested_reading_fp =
+            clean_reading.map(|v| fp64_nz(&lookup_state::normalize_reading_identity(v)));
         Self {
             raw_h1,
             raw_h2,
@@ -428,16 +432,12 @@ fn entry_metas_from_presentations(
                 .collect();
             match_form_fps.sort_unstable();
             match_form_fps.dedup();
-            let reading_lookup_fp = meta
-                .normalized_reading_lookup
-                .as_deref()
-                .map(fp64_nz)
-                .unwrap_or(0);
             let reading_identity_fp = meta
                 .normalized_reading_identity
                 .as_deref()
                 .map(fp64_nz)
                 .unwrap_or(0);
+            let reading_lookup_fp = reading_identity_fp;
             out.push(EntryMetaCompact {
                 lexical: meta.lexical,
                 match_form_fps,
@@ -979,7 +979,16 @@ impl DictMetaIndex {
         }
 
         // 预加载 entry_id -> (primary_headword, metas)。
-        // 优先解析紧凑 `entry_previews` JSON；缺预览时解压 `definition_blocks` 调 `present_for_meta`。
+        // 仅当 `entry_preview_meta.version` 与当前 `PREVIEW_SCHEMA_VERSION` 一致时复用 `entry_previews`，
+        // 否则实时解压 `definition_blocks` 走最新适配器，避免旧版预览导致元数据陈旧。
+        let preview_version_current = conn
+            .query_row(
+                "SELECT version FROM entry_preview_meta LIMIT 1",
+                [],
+                |row| row.get::<_, u32>(0),
+            )
+            .ok()
+            == Some(crate::dictionary::bundle::PREVIEW_SCHEMA_VERSION);
         let mut entry_primary_hw: HashMap<i64, String> = HashMap::new();
         let mut entry_metas: HashMap<i64, Vec<EntryMetaCompact>> = HashMap::new();
         let mut missing_preview_ids: Vec<(i64, String, i64, usize, usize)> = Vec::new();
@@ -1006,12 +1015,14 @@ impl DictMetaIndex {
                 let (eid, hw, preview_bytes, block_id, offset, length) = row;
                 entry_primary_hw.insert(eid, hw.clone());
                 let fallback_r = entry_readings.get(&eid).map(String::as_str);
-                if let Some(bytes) = preview_bytes {
-                    if let Some(metas) = parse_preview_metas(&bytes, &hw, fallback_r) {
-                        if !metas.is_empty() {
-                            entry_metas.insert(eid, metas);
+                if preview_version_current {
+                    if let Some(bytes) = preview_bytes {
+                        if let Some(metas) = parse_preview_metas(&bytes, &hw, fallback_r) {
+                            if !metas.is_empty() {
+                                entry_metas.insert(eid, metas);
+                            }
+                            continue;
                         }
-                        continue;
                     }
                 }
                 missing_preview_ids.push((eid, hw, block_id, offset, length));
@@ -1299,13 +1310,14 @@ fn parse_preview_metas(
         .collect();
         match_form_fps.sort_unstable();
         match_form_fps.dedup();
+        let reading_identity_fp = reading_ref
+            .map(|r| fp64_nz(&lookup_state::normalize_reading_identity(r)))
+            .unwrap_or(0);
         out.push(EntryMetaCompact {
             lexical,
             match_form_fps,
-            reading_lookup_fp: reading_ref.map(|r| fp64_nz(&normalize_reading(r))).unwrap_or(0),
-            reading_identity_fp: reading_ref
-                .map(|r| fp64_nz(&lookup_state::normalize_reading_identity(r)))
-                .unwrap_or(0),
+            reading_lookup_fp: reading_identity_fp,
+            reading_identity_fp,
         });
     }
     Some(out)
@@ -1358,8 +1370,8 @@ mod tests {
         let mut builder = DictMetaBuilder::new("test-bundle-1");
         builder.add_route_key("走る", ROUTE_DIRECT_KEY | ROUTE_DIRECT_HEADWORD);
         let form_fp = fp64_nz(&lookup_state::normalize_form_identity("走る"));
-        let r_fp = fp64_nz(&normalize_reading("はしる"));
         let r_id_fp = fp64_nz(&lookup_state::normalize_reading_identity("はしる"));
+        let r_fp = r_id_fp;
         // 放入一条非实词特定读音 + 一条实词通配读音，裁剪后仅留实词通配。
         builder.add_entry_meta_slots(
             "走る",
@@ -1409,8 +1421,8 @@ mod tests {
     #[test]
     fn alias_channel_matching() {
         let mut builder = DictMetaBuilder::new("alias-bundle");
-        let r_fp = fp64_nz(&normalize_reading("なれる"));
         let r_id_fp = fp64_nz(&lookup_state::normalize_reading_identity("なれる"));
+        let r_fp = r_id_fp;
         builder.add_entry_meta_slots(
             "なれる",
             ROUTE_ALIAS,

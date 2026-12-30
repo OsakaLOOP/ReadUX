@@ -364,16 +364,32 @@ pub fn normalize_form_identity(value: &str) -> String {
 }
 
 pub fn normalize_surface_identity(value: &str) -> String {
-    value
+    const AFFIX_DASHES: [char; 8] = ['-', '－', '‐', '‑', '‒', '–', '—', '―'];
+    let compact = value
         .nfkc()
         .map(|character| match character {
             '繋' => '繫',
             _ => character,
         })
         .filter(|character| !character.is_whitespace())
-        .collect::<String>()
-        .trim_matches(['-', '‐', '‑', '‒', '–', '—', '―'])
-        .to_string()
+        .collect::<String>();
+    let has_leading_dash = compact.starts_with(AFFIX_DASHES);
+    let has_trailing_dash = compact.ends_with(AFFIX_DASHES);
+    let core = compact.trim_matches(AFFIX_DASHES);
+    if core.is_empty() {
+        return String::new();
+    }
+    let mut normalized = String::with_capacity(
+        core.len() + usize::from(has_leading_dash) + usize::from(has_trailing_dash),
+    );
+    if has_leading_dash {
+        normalized.push('-');
+    }
+    normalized.push_str(core);
+    if has_trailing_dash {
+        normalized.push('-');
+    }
+    normalized
 }
 
 fn original_surface_identity(value: &str) -> String {
@@ -383,6 +399,7 @@ fn original_surface_identity(value: &str) -> String {
 pub fn normalize_reading_identity(value: &str) -> String {
     normalize_form_identity(value)
         .chars()
+        .filter(|character| !matches!(character, '・' | '･'))
         .map(katakana_to_hiragana)
         .collect()
 }
@@ -398,7 +415,7 @@ pub(crate) fn compute_normalized_match_forms<'a>(
 ) -> Vec<String> {
     let mut forms = Vec::new();
     for (kind, form) in scoped_forms {
-        if kind == "original" {
+        if matches!(kind, "original" | "stem") {
             continue;
         }
         for expanded in expand_form(form) {
@@ -421,7 +438,7 @@ pub(crate) fn compute_normalized_match_forms<'a>(
 fn entry_forms(entry: &DictEntry) -> Vec<String> {
     let mut forms = Vec::new();
     for scoped in &entry.header.scoped_forms {
-        if scoped.kind == "original" {
+        if matches!(scoped.kind.as_str(), "original" | "stem") {
             continue;
         }
         for form in expand_form(&scoped.form) {
@@ -441,6 +458,44 @@ fn entry_forms(entry: &DictEntry) -> Vec<String> {
     forms
 }
 
+pub(crate) fn expand_parenthesized_alternative(value: &str) -> Option<Vec<String>> {
+    let value = value.trim();
+    let (open_ch, close_ch) = if value.ends_with('）') {
+        ('（', '）')
+    } else if value.ends_with(')') {
+        ('(', ')')
+    } else {
+        return None;
+    };
+    let open = value.find(open_ch)?;
+    let after_open = open + open_ch.len_utf8();
+    let close = value.len() - close_ch.len_utf8();
+    if open == 0 || after_open >= close {
+        return None;
+    }
+    let outer = value[..open].trim();
+    let inner = value[after_open..close].trim();
+    if outer.is_empty()
+        || inner.is_empty()
+        || inner.contains(open_ch)
+        || inner.contains(close_ch)
+        || !outer.chars().any(is_han)
+        || !inner.chars().any(is_han)
+    {
+        return None;
+    }
+    let is_okurigana_variant = outer.chars().next() == inner.chars().next()
+        && outer.chars().next().is_some_and(is_han)
+        && outer.chars().last().is_some_and(is_kana)
+        && inner.chars().last().is_some_and(is_kana);
+    let is_single_kanji_variant = outer.chars().count() == 1 && inner.chars().count() == 1;
+    if is_okurigana_variant || is_single_kanji_variant {
+        Some(vec![outer.to_string(), inner.to_string()])
+    } else {
+        None
+    }
+}
+
 fn expand_form(value: &str) -> Vec<String> {
     let value = value.trim();
     if value.is_empty() {
@@ -454,8 +509,15 @@ fn expand_form(value: &str) -> Vec<String> {
     {
         return alternatives
             .into_iter()
-            .flat_map(expand_optional_kana)
+            .flat_map(expand_single_form)
             .collect();
+    }
+    expand_single_form(value)
+}
+
+fn expand_single_form(value: &str) -> Vec<String> {
+    if let Some(expanded) = expand_parenthesized_alternative(value) {
+        return expanded;
     }
     expand_optional_kana(value)
 }
@@ -724,5 +786,43 @@ mod tests {
         assert_eq!(groups.len(), 2);
         assert_eq!(groups[0].display_form, "頑張る");
         assert_eq!(groups[1].display_form, "眼張る");
+    }
+
+    #[test]
+    fn preserves_affix_boundaries_and_excludes_stem_forms() {
+        assert_eq!(normalize_surface_identity("本"), "本");
+        assert_eq!(normalize_surface_identity("本－"), "本-");
+        assert_eq!(normalize_surface_identity("－本"), "-本");
+        assert_ne!(
+            normalize_form_identity("本"),
+            normalize_form_identity("本－")
+        );
+        assert_ne!(
+            normalize_form_identity("本"),
+            normalize_form_identity("－本")
+        );
+        assert_ne!(
+            normalize_reading_identity("ほん"),
+            normalize_reading_identity("ほん－")
+        );
+        assert_ne!(
+            normalize_reading_identity("よく"),
+            normalize_reading_identity("よく－")
+        );
+        assert_eq!(
+            normalize_reading_identity("あ・す"),
+            normalize_reading_identity("アス")
+        );
+
+        let match_forms = compute_normalized_match_forms(
+            "規定する",
+            "規定する",
+            [("canonical", "規定する"), ("stem", "規定"), ("original", "kitei")],
+        );
+        assert_eq!(match_forms, vec!["規定する"]);
+        assert_eq!(expand_form("表す（表わす）"), vec!["表す", "表わす"]);
+        assert_eq!(expand_form("行う(行なう)"), vec!["行う", "行なう"]);
+        assert_eq!(expand_form("缶（罐）"), vec!["缶", "罐"]);
+        assert_eq!(expand_form("語（別義）"), vec!["語（別義）"]);
     }
 }

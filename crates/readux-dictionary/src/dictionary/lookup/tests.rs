@@ -245,3 +245,241 @@ fn structured_forms_readings_aliases_and_variants_resolve() {
     drop(engine);
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn matrix_availability_matches_substantive_crown_alias_and_affix_boundaries() {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = std::env::temp_dir().join(format!("readux-matrix-parity-{nonce}"));
+    std::fs::create_dir_all(&directory).unwrap();
+
+    // 1. Crown 数据库：多表记 捜す・探す + 本 / 本－ / －本
+    {
+        let conn = Connection::open(directory.join("crown.sqlite")).unwrap();
+        conn.execute_batch(BASE_SCHEMA).unwrap();
+        conn.execute(
+            "INSERT INTO metadata VALUES(1, 4, 1, 'Crown日中辞典', 'crown-test', 5, 0, 5)",
+            [],
+        )
+        .unwrap();
+        let entries = [
+            (
+                1,
+                "さがす【捜す・探す】",
+                r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">さがす</span><span class="hw_hyoki_box">【<span class="hw_hyoki">捜す</span>・<span class="hw_hyoki">探す</span>】</span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">寻找</span></span></span></div></div></div>"#,
+            ),
+            (
+                2,
+                "ほん【本】",
+                r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">ほん</span><span class="hw_hyoki_box">【<span class="hw_hyoki">本</span>】</span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">书</span></span></span></div></div></div>"#,
+            ),
+            (
+                3,
+                "ほん-【本-】",
+                r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">ほん<span class="mj_settoji">－</span></span><span class="hw_hyoki_box">【<span class="hw_hyoki">本<span class="mj_settoji">－</span></span>】</span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">此</span></span></span></div></div></div>"#,
+            ),
+            (
+                4,
+                "-ほん【-本】",
+                r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi"><span class="mj_setsubiji">－</span>ほん</span><span class="hw_hyoki_box">【<span class="hw_hyoki"><span class="mj_setsubiji">－</span>本</span>】</span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">条</span></span></span></div></div></div>"#,
+            ),
+            (
+                5,
+                "かわる【代わる・替わる】",
+                r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">かわる</span><span class="hw_hyoki_box">【<span class="hw_hyoki">代わる</span>・<span class="hw_hyoki">替わる</span>】</span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">代替</span></span></span></div></div></div>"#,
+            ),
+        ];
+        for (id, hw, def) in entries {
+            let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+            enc.write_all(def.as_bytes()).unwrap();
+            let comp = enc.finish().unwrap();
+            conn.execute(
+                "INSERT INTO definition_blocks VALUES(?1, ?2, ?3)",
+                params![id, def.len(), comp],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO entries VALUES(?1, ?2, ?1, 0, ?3)",
+                params![id, hw, def.len()],
+            )
+            .unwrap();
+        }
+        for (eid, kind, norm, disp, rank) in [
+            (1, 0, "捜す", None, 0),
+            (1, 0, "探す", None, 1),
+            (1, 1, "サガス", Some("さがす"), 0),
+            (2, 0, "本", None, 0),
+            (2, 1, "ホン", Some("ほん"), 0),
+            (3, 0, "本", Some("本-"), 0),
+            (3, 1, "ホン", Some("ほん-"), 0),
+            (4, 0, "本", Some("-本"), 0),
+            (4, 1, "ホン", Some("-ほん"), 0),
+            (5, 0, "代わる", None, 0),
+            (5, 0, "替わる", None, 1),
+            (5, 1, "カワル", Some("かわる"), 0),
+        ] {
+            conn.execute(
+                "INSERT INTO entry_keys VALUES(?1, ?2, ?3, ?4, ?5)",
+                params![eid, kind, norm, disp, rank],
+            )
+            .unwrap();
+        }
+        conn.execute_batch(SEARCH_SCHEMA).unwrap();
+    }
+
+    // 2. 大辞林数据库：导航占位条 する + 别名可达条 替（わ）る (alias: 替わる)
+    {
+        let conn = Connection::open(directory.join("daijirin.sqlite")).unwrap();
+        conn.execute_batch(BASE_SCHEMA).unwrap();
+        conn.execute(
+            "INSERT INTO metadata VALUES(1, 4, 1, '三省堂Super大辞林3.1', 'daijirin-test', 2, 1, 2)",
+            [],
+        )
+        .unwrap();
+        let entries = [
+            (
+                1,
+                "する",
+                r#"<p>☞ <a href="entry://する【為る】">する【為る】</a></p>"#,
+            ),
+            (
+                2,
+                "かわる【替（わ）る】",
+                r#"<p indent="0"><span class="bss">かわる</span>【<hy>替（わ）る</hy>】<br/><div class="leftnull"><div class="no">① </div><div class="lefta">入れ替わる。</div></div></p>"#,
+            ),
+        ];
+        for (id, hw, def) in entries {
+            let mut enc = ZlibEncoder::new(Vec::new(), Compression::best());
+            enc.write_all(def.as_bytes()).unwrap();
+            let comp = enc.finish().unwrap();
+            conn.execute(
+                "INSERT INTO definition_blocks VALUES(?1, ?2, ?3)",
+                params![id, def.len(), comp],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO entries VALUES(?1, ?2, ?1, 0, ?3)",
+                params![id, hw, def.len()],
+            )
+            .unwrap();
+        }
+        for (eid, kind, norm, disp, rank) in [
+            (1, 0, "する", None, 0),
+            (1, 1, "スル", Some("する"), 0),
+            (2, 0, "替る", None, 0),
+            (2, 1, "カワル", Some("かわる"), 0),
+        ] {
+            conn.execute(
+                "INSERT INTO entry_keys VALUES(?1, ?2, ?3, ?4, ?5)",
+                params![eid, kind, norm, disp, rank],
+            )
+            .unwrap();
+        }
+        conn.execute(
+            "INSERT INTO aliases VALUES('代わる', '代わる', 'かわる【替（わ）る】')",
+            [],
+        )
+        .unwrap();
+        conn.execute_batch(SEARCH_SCHEMA).unwrap();
+    }
+
+    let engine = DictionaryEngine::new(&directory).unwrap();
+    let order = vec![
+        "三省堂Super大辞林3.1".to_string(),
+        "Crown日中辞典".to_string(),
+    ];
+
+    // E1: Crown 第二并列表记 探す 必须 available=true 且实际返回词条
+    let sagasu = engine.lookup_matrix_profiled(
+        "探す",
+        Some("探す"),
+        Some("サガス"),
+        None,
+        Some("探す"),
+        &order,
+    );
+    let sagasu_form = sagasu
+        .forms
+        .iter()
+        .find(|f| f.display_form == "探す")
+        .expect("应含 探す 表记行");
+    assert!(
+        sagasu_form
+            .dictionaries
+            .iter()
+            .find(|d| d.dictionary_name == "Crown日中辞典")
+            .unwrap()
+            .available
+    );
+    assert_eq!(sagasu.entries.len(), 1);
+    assert_eq!(sagasu.entries[0].dict_name, "Crown日中辞典");
+
+    // E2 假阳性消除：大辞林 する 仅为导航占位条，available 必须为 false
+    let suru = engine.lookup_matrix_profiled(
+        "する",
+        Some("する"),
+        Some("スル"),
+        None,
+        Some("する"),
+        &order,
+    );
+    let suru_form = suru
+        .forms
+        .iter()
+        .find(|f| f.display_form == "する")
+        .expect("应含 する 表记行");
+    assert!(
+        !suru_form
+            .dictionaries
+            .iter()
+            .find(|d| d.dictionary_name == "三省堂Super大辞林3.1")
+            .unwrap()
+            .available
+    );
+    assert!(suru.entries.is_empty());
+
+    // E2 假阴性消除：大辞林 代わる 仅通过 aliases 可达，available 必须为 true 且返回实质词条
+    let kawaru = engine.lookup_matrix_profiled(
+        "代わる",
+        Some("代わる"),
+        Some("カワル"),
+        None,
+        Some("代わる"),
+        &order,
+    );
+    let kawaru_form = kawaru
+        .forms
+        .iter()
+        .find(|f| f.display_form == "代わる")
+        .expect("应含 代わる 表记行");
+    assert!(
+        kawaru_form
+            .dictionaries
+            .iter()
+            .find(|d| d.dictionary_name == "三省堂Super大辞林3.1")
+            .unwrap()
+            .available
+    );
+    assert!(kawaru
+        .entries
+        .iter()
+        .any(|entry| entry.dict_name == "三省堂Super大辞林3.1"));
+
+    // E4 接辞隔离：查询独立词 本(ホン) 仅返回 本，不混入 本－ / －本
+    let hon = engine.lookup_matrix_profiled(
+        "本",
+        Some("本"),
+        Some("ホン"),
+        None,
+        Some("本"),
+        &order,
+    );
+    assert_eq!(hon.entries.len(), 1);
+    assert_eq!(hon.entries[0].header.display_form, "本");
+    assert_eq!(hon.entries[0].entry_kind, "lexical");
+
+    drop(engine);
+    std::fs::remove_dir_all(directory).unwrap();
+}

@@ -12,47 +12,93 @@ pub fn adapt(
     definition: &str,
 ) -> Vec<AdaptedOccurrence> {
     let root = parse_fragment(definition);
-    let display_form = root
-        .first_by_class("hw_hyoki")
-        .map(HtmlElement::text)
-        .map(|value| common::normalize_visible_text(&value))
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| indexed_headword.to_string());
-    let suffix = root
-        .first_by_class("mj_katsuyogobi")
-        .map(HtmlElement::text)
-        .map(|value| common::normalize_visible_text(&value))
-        .filter(|value| !value.is_empty());
-    let base_reading = root
+    let midashi = root.first_by_class("midashi").unwrap_or(&root);
+    let mut hyoki_elements = Vec::new();
+    midashi.all_by_class("hw_hyoki", &mut hyoki_elements);
+    let base_reading = midashi
         .first_by_class("hw_midashi")
+        .or_else(|| root.first_by_class("hw_midashi"))
         .map(HtmlElement::text)
         .map(|value| common::normalize_reading(&value))
         .filter(|value| !value.is_empty())
         .or_else(|| structured_reading.map(common::normalize_reading));
-    let reading = match (base_reading.clone(), suffix.as_deref()) {
-        (Some(reading), Some(suffix))
-            if display_form.ends_with(suffix) && !reading.ends_with(suffix) =>
+
+    let mut form_candidates: Vec<(String, Option<String>)> = Vec::new();
+    for element in hyoki_elements {
+        let form = common::normalize_visible_text(&element.text());
+        if form.is_empty()
+            || form_candidates
+                .iter()
+                .any(|(existing, _)| existing == &form)
         {
-            Some(format!("{reading}{suffix}"))
+            continue;
         }
-        (reading, _) => reading,
-    };
-    let mut scoped_forms = vec![DictionaryForm {
-        form: display_form.clone(),
-        reading: reading.clone(),
-        kind: "canonical".to_string(),
-    }];
-    if let Some(stem) = suffix
-        .as_deref()
-        .and_then(|suffix| display_form.strip_suffix(suffix))
-        .filter(|stem| !stem.is_empty())
-    {
-        scoped_forms.push(DictionaryForm {
-            form: stem.to_string(),
-            reading: base_reading,
-            kind: "stem".to_string(),
-        });
+        let suffix = element
+            .first_by_class("mj_katsuyogobi")
+            .map(HtmlElement::text)
+            .map(|value| common::normalize_visible_text(&value))
+            .filter(|value| !value.is_empty());
+        form_candidates.push((form, suffix));
     }
+    if form_candidates.is_empty() {
+        let suffix = midashi
+            .first_by_class("mj_katsuyogobi")
+            .or_else(|| root.first_by_class("mj_katsuyogobi"))
+            .map(HtmlElement::text)
+            .map(|value| common::normalize_visible_text(&value))
+            .filter(|value| !value.is_empty());
+        form_candidates.push((indexed_headword.to_string(), suffix));
+    }
+
+    let compute_reading = |form: &str, suffix: Option<&str>| -> Option<String> {
+        match (base_reading.clone(), suffix) {
+            (Some(reading), Some(suffix))
+                if form.ends_with(suffix) && !reading.ends_with(suffix) =>
+            {
+                Some(format!("{reading}{suffix}"))
+            }
+            (reading, _) => reading,
+        }
+    };
+    let (display_form, primary_suffix) = form_candidates[0].clone();
+    let reading = compute_reading(&display_form, primary_suffix.as_deref());
+    let mut scoped_forms = Vec::new();
+    for (index, (form, suffix)) in form_candidates.iter().enumerate() {
+        let form_reading = compute_reading(form, suffix.as_deref());
+        scoped_forms.push(DictionaryForm {
+            form: form.clone(),
+            reading: form_reading,
+            kind: if index == 0 { "canonical" } else { "variant" }.to_string(),
+        });
+        if let Some(stem) = suffix
+            .as_deref()
+            .and_then(|suffix| form.strip_suffix(suffix))
+            .filter(|stem| !stem.is_empty())
+        {
+            if !scoped_forms
+                .iter()
+                .any(|existing| existing.kind == "stem" && existing.form == stem)
+            {
+                scoped_forms.push(DictionaryForm {
+                    form: stem.to_string(),
+                    reading: base_reading.clone(),
+                    kind: "stem".to_string(),
+                });
+            }
+        }
+    }
+
+    let is_affix_dash = |c: char| matches!(c, '-' | '－' | '‐' | '‑' | '‒' | '–' | '—' | '―');
+    let has_settoji = midashi.first_by_class("mj_settoji").is_some()
+        || display_form.ends_with(is_affix_dash)
+        || reading
+            .as_deref()
+            .is_some_and(|value| value.ends_with(is_affix_dash));
+    let has_setsubiji = midashi.first_by_class("mj_setsubiji").is_some()
+        || display_form.starts_with(is_affix_dash)
+        || reading
+            .as_deref()
+            .is_some_and(|value| value.starts_with(is_affix_dash));
 
     let mut occurrence = AdaptedOccurrence {
         entry_kind: "lexical".to_string(),
@@ -142,18 +188,44 @@ pub fn adapt(
             .senses
             .iter()
             .all(|sense| sense.glosses.is_empty() && sense.definitions.is_empty());
-    if is_explicit_prefix {
+    if has_settoji && has_setsubiji {
+        occurrence.entry_kind = "bound_morpheme".to_string();
+        occurrence
+            .header
+            .usage_tags
+            .push(common::tag("grammar", "接辞"));
+        for form in &mut occurrence.header.scoped_forms {
+            if form.kind != "stem" {
+                form.kind = "bound_morpheme".to_string();
+            }
+        }
+    } else if has_settoji || is_explicit_prefix {
         occurrence.entry_kind = "prefix".to_string();
         occurrence
             .header
             .usage_tags
             .push(common::tag("grammar", "接头成分"));
         for form in &mut occurrence.header.scoped_forms {
-            form.kind = "prefix".to_string();
+            if form.kind != "stem" {
+                form.kind = "prefix".to_string();
+            }
         }
-        for sense in &mut occurrence.senses {
-            if sense.heading.is_none() {
-                sense.heading = Some("接头成分".to_string());
+        if is_explicit_prefix {
+            for sense in &mut occurrence.senses {
+                if sense.heading.is_none() {
+                    sense.heading = Some("接头成分".to_string());
+                }
+            }
+        }
+    } else if has_setsubiji {
+        occurrence.entry_kind = "suffix".to_string();
+        occurrence
+            .header
+            .usage_tags
+            .push(common::tag("grammar", "接尾成分"));
+        for form in &mut occurrence.header.scoped_forms {
+            if form.kind != "stem" {
+                form.kind = "suffix".to_string();
             }
         }
     }
@@ -410,4 +482,47 @@ fn foreign_origin(raw_headword: &str) -> Option<String> {
     let end = raw_headword[start + '〖'.len_utf8()..].find('〗')? + start + '〖'.len_utf8();
     let value = raw_headword[start + '〖'.len_utf8()..end].trim();
     (!value.is_empty()).then(|| value.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extracts_all_parallel_hw_hyoki_forms_into_scoped_forms() {
+        let html = r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">さがす</span><span class="hw_hyoki_box"><span class="mj_hw_hyoki_par">【</span><span class="hw_hyoki">捜す</span><span class="kg_hyoki_sep">・</span><span class="hw_hyoki">探す</span><span class="mj_hw_hyoki_par">】</span></span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">寻找</span></span></span></div></div></div>"#;
+        let occurrence = adapt("捜す", "さがす【捜す・探す】", Some("さがす"), html)
+            .into_iter()
+            .next()
+            .expect("应生成 occurrence");
+        assert_eq!(occurrence.header.display_form, "捜す");
+        let forms: Vec<(&str, &str)> = occurrence
+            .header
+            .scoped_forms
+            .iter()
+            .map(|f| (f.form.as_str(), f.kind.as_str()))
+            .collect();
+        assert_eq!(forms, vec![("捜す", "canonical"), ("探す", "variant")]);
+    }
+
+    #[test]
+    fn classifies_crown_prefix_and_suffix_and_preserves_affix_markers() {
+        let prefix_html = r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi">ほん<span class="mj_settoji">－</span></span><span class="hw_hyoki_box"><span class="mj_hw_hyoki_par">【</span><span class="hw_hyoki">本<span class="mj_settoji">－</span></span><span class="mj_hw_hyoki_par">】</span></span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">本</span></span></span></div></div></div>"#;
+        let prefix = adapt("本-", "ほん-【本-】", Some("ほん-"), prefix_html)
+            .into_iter()
+            .next()
+            .expect("应生成接头辞");
+        assert_eq!(prefix.entry_kind, "prefix");
+        assert_eq!(prefix.header.display_form, "本－");
+        assert_eq!(prefix.header.reading.as_deref(), Some("ほん－"));
+
+        let suffix_html = r#"<div class="item_normal"><div class="midashi"><span class="hw_midashi"><span class="mj_setsubiji">－</span>ほん</span><span class="hw_hyoki_box"><span class="mj_hw_hyoki_par">【</span><span class="hw_hyoki"><span class="mj_setsubiji">－</span>本</span><span class="mj_hw_hyoki_par">】</span></span></div><div class="honbun"><div class="mean_gogi"><span class="yakugo_box"><span class="yakugo_sub_box"><span class="mean_yakugo">条</span></span></span></div></div></div>"#;
+        let suffix = adapt("-本", "-ほん【-本】", Some("-ほん"), suffix_html)
+            .into_iter()
+            .next()
+            .expect("应生成接尾辞");
+        assert_eq!(suffix.entry_kind, "suffix");
+        assert_eq!(suffix.header.display_form, "－本");
+        assert_eq!(suffix.header.reading.as_deref(), Some("－ほん"));
+    }
 }

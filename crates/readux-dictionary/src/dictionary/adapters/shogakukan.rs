@@ -366,6 +366,19 @@ fn adapt_record(
     let mut main_paragraphs = Vec::new();
     collect_main_paragraphs(body, &mut main_paragraphs);
     let (senses, loose_notes) = parse_sense_paragraphs(&main_paragraphs);
+    for sense in &senses {
+        for tag in &sense.tags {
+            if tag.kind == "pos"
+                && !occurrence
+                    .header
+                    .pos_tags
+                    .iter()
+                    .any(|existing| existing.kind == tag.kind && existing.label == tag.label)
+            {
+                occurrence.header.pos_tags.push(tag.clone());
+            }
+        }
+    }
     occurrence.senses = senses;
 
     let mut subheadwords = Vec::new();
@@ -1317,5 +1330,35 @@ fn pop_sense(stack: &mut Vec<(usize, DictionarySense)>, roots: &mut Vec<Dictiona
         parent.children.push(sense);
     } else {
         roots.push(sense);
+    }
+}
+
+#[cfg(test)]
+mod header_pos_tests {
+    use super::*;
+
+    #[test]
+    fn promotes_top_level_pos_tags_to_header_for_multi_h3_entries() {
+        let html = r#"<h3>どう</h3><section class="description"><p data-orgtag="meaning">[副]</p><p data-orgtag="meaning" level="2" no="1"><b>1</b><b>怎么</b>．</p></section><h3>どう</h3><section class="description"><p data-orgtag="meaning">[感]［止まれ］<b>吁</b>．</p></section>"#;
+        let records = adapt("どう", "どう", Some("どう"), html);
+        assert_eq!(records.len(), 2);
+        assert_eq!(
+            records[0]
+                .header
+                .pos_tags
+                .iter()
+                .map(|t| t.label.as_str())
+                .collect::<Vec<_>>(),
+            vec!["副"]
+        );
+        assert_eq!(
+            records[1]
+                .header
+                .pos_tags
+                .iter()
+                .map(|t| t.label.as_str())
+                .collect::<Vec<_>>(),
+            vec!["感"]
+        );
     }
 }

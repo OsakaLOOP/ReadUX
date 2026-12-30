@@ -2,9 +2,8 @@
 
 use super::{FORM_KEY, READING_KEY};
 use crate::dictionary::{
-    model::{DictionaryEntryRef, DictionaryLookup, PosTag},
+    model::{DictionaryLookup, PosTag},
     presentation,
-    target_source::normalize_reading,
 };
 use rusqlite::{Connection, OpenFlags, Row};
 use serde::Serialize;
@@ -198,22 +197,6 @@ pub(super) fn raw_entry(row: &Row<'_>) -> rusqlite::Result<RawEntry> {
         definition_length: row.get(5)?,
         reading: row.get(6).ok(),
     })
-}
-
-pub(super) fn reference_matches_reading(
-    reference: &DictionaryEntryRef,
-    requested_reading: Option<&str>,
-) -> bool {
-    let Some(requested) = requested_reading.filter(|value| !value.is_empty() && *value != "*")
-    else {
-        return true;
-    };
-    let requested = normalize_reading(requested);
-    reference.readings.is_empty()
-        || reference
-            .readings
-            .iter()
-            .any(|reading| normalize_reading(reading) == requested)
 }
 
 pub(super) const SQL_KEY_LOOKUP: &str = "SELECT e.id, CASE WHEN k.kind = 1 THEN COALESCE((\

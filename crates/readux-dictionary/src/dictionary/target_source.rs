@@ -377,7 +377,12 @@ pub(crate) fn shared_lookup_matrix_profiled(
             }
         }
         let normalized_reading = effective_reading.map(normalize_reading);
-        rank_entries(&mut entries, query, normalized_reading.as_deref(), pos);
+        rank_entries(
+            &mut entries,
+            &active_form.display_form,
+            normalized_reading.as_deref(),
+            pos,
+        );
     }
     entries = aggregate::sort_definitions(entries, priority_list);
     timing.entries = entries.len();

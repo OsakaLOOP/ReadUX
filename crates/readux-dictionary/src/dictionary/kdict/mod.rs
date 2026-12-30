@@ -553,11 +553,27 @@ impl DictionaryLookupBackend for KdictEngine {
         seeds: &mut [lookup_state::DictionaryFormSeed],
         discovery_entries: &[DictEntry],
         effective_reading: Option<&str>,
-        _timing: &mut DictionaryLookupTiming,
+        timing: &mut DictionaryLookupTiming,
     ) {
+        let mut prepared_by_surface: HashMap<
+            String,
+            crate::dictionary::meta_index::PreparedFormCheck,
+        > = HashMap::new();
+        for seed in seeds.iter() {
+            for variant in &seed.variants {
+                prepared_by_surface
+                    .entry(variant.surface_form.clone())
+                    .or_insert_with(|| {
+                        crate::dictionary::meta_index::PreparedFormCheck::new(
+                            &variant.surface_form,
+                            effective_reading,
+                        )
+                    });
+            }
+        }
         for seed in seeds {
             seed.available_dictionary_names.clear();
-            for dict in &self.dicts {
+            for (dict_idx, dict) in self.dicts.iter().enumerate() {
                 let mut available = discovery_entries.iter().any(|entry| {
                     entry.dict_name == dict.display_name
                         && is_substantive(entry)
@@ -565,20 +581,71 @@ impl DictionaryLookupBackend for KdictEngine {
                         && lookup_state::entry_matches_form(entry, &seed.display_form)
                 });
                 if !available {
-                    for variant in &seed.variants {
-                        let norm = normalize_form(&variant.surface_form);
-                        let direct_hit = dict.by_form_key.contains_key(
-                            &dict.arena,
-                            &norm,
-                            hash_key128(&norm).0,
-                        ) || dict.by_headword.contains_key(
-                            &dict.arena,
-                            &variant.surface_form,
-                            hash_key128(&variant.surface_form).0,
-                        );
-                        if direct_hit {
-                            available = true;
-                            break;
+                    if let Some(Some(meta)) = self.meta_indices.get(dict_idx) {
+                        for variant in &seed.variants {
+                            if let Some(prep) = prepared_by_surface.get(variant.surface_form.as_str())
+                            {
+                                if meta.check_prepared(prep).0 {
+                                    available = true;
+                                    break;
+                                }
+                            }
+                        }
+                    } else {
+                        for variant in &seed.variants {
+                            let direct_hit = KdictEngine::lookup_exact_in_dict(
+                                self,
+                                dict_idx,
+                                &variant.surface_form,
+                                "exact_form",
+                                timing,
+                            )
+                            .into_iter()
+                            .any(|entry| {
+                                is_substantive(&entry)
+                                    && lookup_state::entry_matches_reading(&entry, effective_reading)
+                                    && lookup_state::entry_matches_form(&entry, &seed.display_form)
+                            });
+                            if direct_hit {
+                                available = true;
+                                break;
+                            }
+                            let alias_reading = effective_reading
+                                .filter(|value| !value.is_empty() && *value != "*")
+                                .or_else(|| {
+                                    crate::dictionary::target_source::is_kana_query(
+                                        &variant.surface_form,
+                                    )
+                                    .then_some(variant.surface_form.as_str())
+                                });
+                            let alias_hit = KdictEngine::redirect_targets_in_dict(
+                                self,
+                                dict_idx,
+                                &variant.surface_form,
+                            )
+                            .into_iter()
+                            .any(|target| {
+                                KdictEngine::lookup_exact_in_dict(
+                                    self,
+                                    dict_idx,
+                                    &target,
+                                    "explicit_alias",
+                                    timing,
+                                )
+                                .into_iter()
+                                .any(|entry| {
+                                    is_substantive(&entry)
+                                        && lookup_state::entry_matches_reading(&entry, alias_reading)
+                                        && lookup_state::entry_matches_reading(
+                                            &entry,
+                                            effective_reading,
+                                        )
+                                })
+                            });
+                            if alias_hit {
+                                available = true;
+                                break;
+                            }
                         }
                     }
                 }

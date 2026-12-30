@@ -97,6 +97,7 @@ pub fn query_spec(
                 .iter_mut()
                 .find(|existing| existing.form_id == group.form_id)
             {
+                existing.score = existing.score.max(group.score);
                 for reading in group.readings {
                     if !existing.readings.contains(&reading) {
                         existing.readings.push(reading);
@@ -108,10 +109,35 @@ pub fn query_spec(
                     }
                 }
                 for variant in group.variants {
-                    if !existing.variants.contains(&variant) {
+                    let key = variant.surface_form.trim();
+                    if let Some(target) = existing
+                        .variants
+                        .iter_mut()
+                        .find(|item| item.surface_form.trim() == key)
+                    {
+                        for reading in variant.readings {
+                            if !target.readings.contains(&reading) {
+                                target.readings.push(reading);
+                            }
+                        }
+                        for evidence in variant.evidence {
+                            if !target.evidence.contains(&evidence) {
+                                target.evidence.push(evidence);
+                            }
+                        }
+                        for dict_name in variant.dictionary_names {
+                            if !target.dictionary_names.contains(&dict_name) {
+                                target.dictionary_names.push(dict_name);
+                            }
+                        }
+                        target.score = target.score.max(variant.score);
+                    } else {
                         existing.variants.push(variant);
                     }
                 }
+                existing
+                    .variants
+                    .sort_by(|left, right| right.score.cmp(&left.score));
                 for availability in group.dictionaries {
                     if let Some(current) = existing
                         .dictionaries
@@ -141,6 +167,20 @@ pub fn query_spec(
             .find(|form| form.form_id == selected || form.display_form == selected)
             .map(|form| form.form_id.clone());
     }
+    // 当已存在可用词典表记行时，清理仅因未映射查询词元引入的 0 词典幽灵行（保留原文表记与当前选中项）。
+    if merged
+        .forms
+        .iter()
+        .any(|form| form.dictionaries.iter().any(|dict| dict.available))
+    {
+        let observed_key = lookup_state::normalize_form_identity(&spec.observed_form);
+        let selected_id = merged.selected_form_id.clone();
+        merged.forms.retain(|form| {
+            form.dictionaries.iter().any(|dict| dict.available)
+                || form.normalized_form == observed_key
+                || selected_id.as_deref() == Some(form.form_id.as_str())
+        });
+    }
     if let Some(active) = merged
         .forms
         .iter()
@@ -153,7 +193,7 @@ pub fn query_spec(
         let normalized_reading = merged.reading.as_deref().map(normalize_reading);
         rank_entries(
             &mut merged.entries,
-            &merged.query,
+            &active.display_form,
             normalized_reading.as_deref(),
             spec.pos.as_ref(),
         );
@@ -215,4 +255,122 @@ pub fn report(
         row["selected_form_id"] = serde_json::json!(matrix.selected_form_id);
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dictionary::{
+        model::{
+            DictEntry, DictionaryFormAvailability, DictionaryFormGroup, DictionaryFormVariant,
+            PosTag,
+        },
+        target_source::TargetMetaEntry,
+    };
+    use readux_nlp::model::QueryForm;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    struct StubSource;
+
+    impl DictionaryTargetSource for StubSource {
+        fn names(&self) -> Vec<String> {
+            vec!["DictA".to_string()]
+        }
+        fn contains_exact_batch(&self, _words: &HashSet<String>) -> HashSet<String> {
+            HashSet::new()
+        }
+        fn lookup_target_metadata_batch(
+            &self,
+            _words: &HashSet<String>,
+        ) -> HashMap<String, Arc<Vec<TargetMetaEntry>>> {
+            HashMap::new()
+        }
+        fn lookup_matrix_profiled(
+            &self,
+            query: &str,
+            observed_form: Option<&str>,
+            reading: Option<&str>,
+            pos: Option<&PosTag>,
+            _selected_form: Option<&str>,
+            _priority_list: &[String],
+        ) -> DictionaryLookup {
+            let score = if query == "わかる" { 1000 } else { 1500 };
+            let ev = format!("exact:{query}");
+            DictionaryLookup {
+                query: query.to_string(),
+                observed_form: observed_form.map(str::to_string),
+                reading: reading.map(str::to_string),
+                pos: pos.cloned(),
+                selected_form_id: Some("form:分かる".to_string()),
+                mode: "contextual".to_string(),
+                forms: vec![DictionaryFormGroup {
+                    form_id: "form:分かる".to_string(),
+                    display_form: "分かる".to_string(),
+                    normalized_form: "分かる".to_string(),
+                    readings: vec!["わかる".to_string()],
+                    evidence: vec![ev.clone()],
+                    score,
+                    variants: vec![DictionaryFormVariant {
+                        surface_form: "分かる".to_string(),
+                        readings: vec!["わかる".to_string()],
+                        evidence: vec![ev],
+                        score,
+                        dictionary_names: vec!["DictA".to_string()],
+                    }],
+                    dictionaries: vec![DictionaryFormAvailability {
+                        dictionary_name: "DictA".to_string(),
+                        available: true,
+                    }],
+                }],
+                dictionary_names: vec!["DictA".to_string()],
+                entries: Vec::new(),
+                timing: None,
+            }
+        }
+        fn lookup_profiled_with_pos(
+            &self,
+            _headword: &str,
+            _reading: Option<&str>,
+            _pos: Option<&PosTag>,
+        ) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+            (Vec::new(), DictionaryLookupTiming::default())
+        }
+        fn lookup_exact_form_profiled_with_pos(
+            &self,
+            _form: &str,
+            _reading: Option<&str>,
+            _pos: Option<&PosTag>,
+        ) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+            (Vec::new(), DictionaryLookupTiming::default())
+        }
+    }
+
+    #[test]
+    fn merges_duplicate_surface_variants_across_lookup_forms() {
+        let spec = LookupQuerySpec {
+            observed_form: "わかる".to_string(),
+            lookup_forms: vec![
+                QueryForm {
+                    kind: "observed".to_string(),
+                    form: "わかる".to_string(),
+                    reading: Some("ワカル".to_string()),
+                    reading_field: None,
+                },
+                QueryForm {
+                    kind: "lemma".to_string(),
+                    form: "分かる".to_string(),
+                    reading: Some("ワカル".to_string()),
+                    reading_field: None,
+                },
+            ],
+            pos: None,
+        };
+        let lookup = query_spec(&StubSource, &spec, None, &["DictA".to_string()]);
+        assert_eq!(lookup.forms.len(), 1);
+        assert_eq!(lookup.forms[0].variants.len(), 1);
+        assert_eq!(lookup.forms[0].variants[0].surface_form, "分かる");
+        assert_eq!(lookup.forms[0].variants[0].score, 1500);
+        assert_eq!(lookup.forms[0].variants[0].evidence.len(), 2);
+    }
 }
