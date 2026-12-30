@@ -18,9 +18,9 @@
       }
     },
     "dicts": {
-      "asset": "dict-sources-thirdparty-v1.zip",
-      "sha256": "99ffb11f0e9974bb957e312f74f0bbe9e8b94df3e52876c2a260397f6af45986",
-      "size": 61048298,
+      "asset": "dict-sources-thirdparty-v2.zip",
+      "sha256": "d64f0ab8184c633532bccec2c977817cdb7e3559ce2178c647cca01285d06d43",
+      "size": 97057004,
       "profiles": ["dev", "release", "full"],
       "files": {
         "data/dict-sources/daijirin.kdict": "data/dict-sources/daijirin.kdict",
